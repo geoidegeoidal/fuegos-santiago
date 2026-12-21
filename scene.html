@@ -1927,7 +1927,7 @@ function predictView(a,b,tx,ty,floor,items,terrain){
   const lift=[200,100,400,200,100,400][s]
   const delay=[0,1.25,2.85,5,5.64,7.2][s]
   const drift=[0,34,-38,10,-30,44][s]
-  for(let j=0;j<270;j++){
+  for(let j=0;j<(lowPower?135:270);j++){
    const z=2*random01()-1,angle=random01()*Math.PI*2
    const radius=(lift===100?64:lift===400?133:98)*(.42+.58*Math.sqrt(random01()))
    const ring=Math.sqrt(1-z*z)*radius
@@ -2047,7 +2047,7 @@ function predictView(a,b,tx,ty,floor,items,terrain){
   paintShow()
   if(playing&&!frameId)pauseShow(false)
  }
- pauseShow(config.light||matchMedia('(prefers-reduced-motion: reduce)').matches)
+ pauseShow(matchMedia('(prefers-reduced-motion: reduce)').matches)
  let exploring=false
  function showPanel(open){
   document.body.classList.toggle('mapOnly',!open)

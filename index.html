@@ -112,7 +112,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 <button id="nearby">Encontrar un buen lugar <b>↗</b></button>
 <button id="explore3">Explorar Santiago en 3D <b>↗</b></button>
 </div>
-<label id="lightLabel"><input type="checkbox" id="light"> Modo ligero · sin animación</label>
+<label id="lightLabel"><input type="checkbox" id="light"> Modo ligero · menos partículas</label>
 <p id="adaptive"></p>
 </main>
 <section id="workspace" hidden>
@@ -716,7 +716,7 @@ async function loadMap(){
 }
 async function asset(name){
  if(embedded[name])return inflate(decode(embedded[name]))
- const res=await fetch(name+'?v=planner1',{credentials:'omit'})
+ const res=await fetch(name+'?v=planner2',{credentials:'omit'})
  if(!res.ok)throw Error()
  const bytes=new Uint8Array(await res.arrayBuffer())
  return name==='analysis.bin'?inflate(bytes):bytes
