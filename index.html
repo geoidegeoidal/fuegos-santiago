@@ -1,6 +1,21 @@
 <!doctype html>
 <html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Santiago de noche · Fuegos de la Torre Entel</title>
+<meta name="description" content="Revisa si verás los fuegos artificiales de la Torre Entel desde tu casa, encuentra un buen lugar cerca y recorre Santiago Centro en 3D.">
+<meta name="theme-color" content="#080f20">
+<link rel="canonical" href="https://julloa.space/fuegos-santiago/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080f20'/%3E%3Cpath d='M32 13v38M13 32h38M19 19l26 26M45 19L19 45' stroke='%23ffcf89' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_CL">
+<meta property="og:site_name" content="Santiago de noche">
+<meta property="og:title" content="¿Dónde ver los fuegos artificiales de la Torre Entel?">
+<meta property="og:description" content="Revisa si verás los fuegos artificiales de la Torre Entel desde tu casa, encuentra un buen lugar cerca y recorre Santiago Centro en 3D.">
+<meta property="og:url" content="https://julloa.space/fuegos-santiago/">
+<meta property="og:image" content="https://julloa.space/fuegos-santiago/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="La Torre Entel de noche con fuegos artificiales sobre Santiago Centro">
+<meta name="twitter:card" content="summary_large_image">
 <style>*{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#ffcf89;--ink:#080f20;--muted:#bccadc;--line:#384659;--lime:#c8ff68}
 body{margin:0;background:var(--ink);color:#fff8ee;font:16px/1.45 'Segoe UI',sans-serif}
@@ -52,7 +67,8 @@ aside button{font-size:14px}
 #fields label:first-child{flex:1;min-width:0}
 #fields input{display:block;width:100%;height:46px;background:#1b2a40;border:1px solid #53637a;border-radius:8px;font-size:16px;padding:9px;margin:4px 0 10px}
 #fields #floor{width:68px}
-#calculate,#preview,#plaza,#gps,#matches button,#routes button{width:100%;margin-bottom:6px}
+#calculate,#preview,#plaza,#gps,#shareSpot,#shareHome,#matches button,#routes button{width:100%;margin-bottom:6px}
+#shareNote{font-size:12px;margin:0 0 8px}
 #privacy,#modelWarning,#assumption,#explanation{font-size:12px;color:var(--muted)}
 #feedback,#message{color:var(--gold);font-size:14px;margin:6px 0}
 #matches button,#routes button{text-align:left;overflow-wrap:anywhere}
@@ -158,6 +174,7 @@ El mapa de colores muestra la vista desde la calle. Todo el cálculo se hace en 
 </details>
 </section>
 </form>
+<div id="shareBox" hidden><button id="shareHome" type="button">Compartir este resultado</button><p id="shareNote">El enlace incluye este punto y el piso.</p></div>
 <p id="message" role="status"></p>
 <section id="street" hidden><strong id="summary"></strong><p id="obstacle"></p>
 <button id="here">Recorrer en 3D desde A</button> <button id="identify">¿Qué bloquea la vista?</button>
@@ -165,6 +182,7 @@ El mapa de colores muestra la vista desde la calle. Todo el cálculo se hace en 
 <div id="routes"></div>
 <div id="selectedRoute" hidden>
 <button id="preview">Vista previa desde aquí ↗</button>
+<button id="shareSpot" type="button">Compartir este lugar</button>
 <details id="directions"><summary>Cómo llegar a pie</summary><p id="connection"></p><ol id="legs"></ol></details>
 </div>
 <button id="plaza">Ver un ejemplo: bandejón de la Alameda</button>
@@ -202,6 +220,53 @@ let grid,net,labels,model,ready,pending,picks=[],route,origin,marker,blocked,mod
 let cx=tower[0],cy=tower[1],scale=.28
 const floorInput=$('floor'),answer=$('answer')
 let chosen=null,showing=false,selected=null
+// The address names only the open task. A point enters a link when the user shares it.
+const slugs={house:'casa',nearby:'lugares',map:'mapa'},tasks={casa:'house',lugares:'nearby',mapa:'map',visibility:'map'}
+let routing=false,following=false,followed,linking,afterBack
+function remember(hash,replace){
+ if(routing||location.hash===hash)return
+ history[replace?'replaceState':'pushState'](null,'',hash||location.pathname+location.search)
+}
+// Render whatever the address says. Runs at load and on back, forward or a pasted link.
+function navigate(){
+ const link=location.hash.match(/^#(casa|lugares|mapa|visibility)(?:=(-?\d+\.\d+,-?\d+\.\d+))?(?:&piso=(\d{1,3}))?$/)
+ routing=true
+ try{
+  if(!history.state?.stage&&!$('stage').hidden)hideStage()
+  if(!link){if(showing)showHome();return}
+  const task=tasks[link[1]]
+  if(task!==mode||!showing)openTask(task)
+  if(link[2]&&followed!==location.hash){followed=location.hash;linking=follow(link[2],link[3])}
+ }finally{routing=false}
+}
+async function follow(place,floor){
+ const token=revision
+ await ready
+ if(token!==revision||!grid)return
+ const p=parseLocation(place)
+ if(!p||grade(...p)===2){$('message').textContent='Este enlace apunta fuera del área del mapa (Santiago Centro).';return}
+ if(floor&&mode==='house')floorInput.value=Math.min(100,Math.max(1,+floor))
+ following=true
+ try{locate([mode==='house'?'Punto compartido':'Lugar compartido',p])}finally{following=false}
+}
+// Inverse of parseLocation (place.js): model units back to "lat,lon".
+function toLatLon([a,b]){
+ const lon=(a+4976*4096)/2**26*360-180
+ const lat=Math.atan(Math.sinh(Math.PI*(1-(b+9808*4096)/2**25)))*180/Math.PI
+ return lat.toFixed(6)+','+lon.toFixed(6)
+}
+async function share(button,hash,text){
+ const url=(location.protocol==='file:'?'https://julloa.space/fuegos-santiago/':location.origin+location.pathname)+hash
+ try{
+  if(navigator.share)return await navigator.share({title:document.title,text,url})
+  await navigator.clipboard.writeText(url)
+  button.dataset.label||=button.textContent
+  button.textContent='Enlace copiado ✓'
+  setTimeout(()=>button.textContent=button.dataset.label,2500)
+ }catch(e){
+  if(e?.name!=='AbortError')$('message').textContent='No se pudo compartir. Copia este enlace: '+url
+ }
+}
 function cell(x,y){
  const i=Math.floor((x+5200)/4),j=Math.floor((y+1120)/4)
  return grid&&i>=0&&j>=0&&i<3160&&j<2920?grid[j*3160+i]:0
@@ -374,11 +439,13 @@ function resetEstimate(){
  chosen=origin=route=blocked=marker=selected=null
  picks=[]
  $('routes').replaceChildren()
- answer.hidden=$('street').hidden=$('selectedRoute').hidden=true
+ answer.hidden=$('street').hidden=$('selectedRoute').hidden=$('shareBox').hidden=true
  $('message').textContent=''
  draw()
 }
 function openTask(next){
+ const inTask=showing
+ followed=null
  mode=next;showing=true
  $('workspace').hidden=false;$('welcome').hidden=true
  clearAddress()
@@ -393,6 +460,7 @@ function openTask(next){
   $('message').textContent='Preparando el mapa…'
   ready=loadMap().then(()=>{$('message').textContent='';draw()}).catch(()=>{$('message').textContent='No se pudo abrir el mapa. Recarga la página.'})
  }
+ remember('#'+slugs[next],inTask)
 }
 $('house').onclick=()=>openTask('house')
 $('nearby').onclick=()=>openTask('nearby')
@@ -402,9 +470,13 @@ $('switch').onclick=()=>{
  openTask(mode==='house'?'nearby':'house')
  if(saved)locate(saved)
 }
-$('homeLink').onclick=$('back').onclick=()=>{
+function showHome(){
+ followed=null
  showing=false;clearAddress();$('workspace').hidden=true;$('welcome').hidden=false
 }
+$('homeLink').onclick=$('back').onclick=()=>{showHome();remember('')}
+$('shareSpot').onclick=e=>share(e.currentTarget,'#'+slugs[mode]+'='+toLatLon(route.p),'Un lugar para ver los fuegos de la Torre Entel')
+$('shareHome').onclick=e=>share(e.currentTarget,'#casa='+toLatLon(chosen[1])+'&piso='+floorInput.value,'¿Se ven los fuegos de la Torre Entel desde aquí?')
 $('creditsBtn').onclick=()=>$('credits').showModal()
 $('dismiss').onclick=()=>$('credits').close()
 // The position is only projected onto the local grid; it is never sent anywhere.
@@ -429,6 +501,7 @@ $('plaza').onclick=()=>{if(mode==='house')openTask('nearby');locate(['Bandejón 
 function locate([name,p]){
  if(!floorInput.reportValidity())return
  stopOnline();resetEstimate()
+ if(!following)remember('#'+slugs[mode],true)
  chosen=[name,p];address.value=name;origin=selected=p
  address.blur();floorInput.blur();updateSearchAction()
  $('actionLabel').textContent=mode==='house'?'Recalcular visibilidad':'Volver a comparar'
@@ -465,7 +538,7 @@ async function compare(token,p){
    const b=result.blocker
    blocked=b?[b.x,b.y]:null
    $('assumption').textContent=[result.mismatch?'El piso que indicaste es más alto que el edificio de nuestro modelo, por eso el resultado es incierto.':!result.host?'No encontramos un edificio en ese punto: calculamos como si hubiera una ventana a esa altura.':'Suponemos una ventana que mira hacia la torre.',describe(result),result.canopy.length?'Los árboles podrían tapar parte de la vista.':'',tally(m),'Bajos, medios y altos son fuegos a 50, 100 y 200 m sobre la punta de la torre. Es una estimación, no una probabilidad.'].filter(Boolean).join(' ')
-   answer.hidden=false;$('message').textContent=''
+   answer.hidden=$('shareBox').hidden=false;$('message').textContent=''
    frame(blocked?[p,blocked]:[p])
    answer.scrollIntoView({block:'nearest'})
   }catch{if(token===revision)$('message').textContent='No se pudo calcular este punto. Prueba otro o vuelve a intentar.'}
@@ -832,16 +905,24 @@ function geometry(){
  return model
 }
 let stageId=0,previous
-function leaveScene(){
+function hideStage(){
  stageId++
  $('stage').hidden=true
  $('stage').querySelector('iframe')?.remove()
  previous?.focus({preventScroll:true})
 }
+// Closing 3D steps back over the history entry that opening it added.
+function leaveScene(then){
+ hideStage()
+ const next=typeof then==='function'?then:null
+ if(history.state?.stage){afterBack=next;history.back()}
+ else next?.()
+}
 async function launch(p){
  const id=++stageId
  previous=document.activeElement
  $('stage').hidden=false
+ if(!history.state?.stage)history.pushState({stage:true},'',location.href)
  $('loading').textContent='Preparando Santiago en 3D…'
  $('close3').focus()
  try{
@@ -857,11 +938,12 @@ async function launch(p){
 }
 window.streetReadout=(x,y)=>grade(x,y)>=3?{summary:coverage(mask(x,y))+' · '+tip(mask(x,y)),note:reason(x,y)}:null
 window.leaveScene=leaveScene
-window.returnMap=()=>{leaveScene();openTask('map')}
+window.returnMap=()=>leaveScene(()=>openTask('map'))
 $('close3').onclick=leaveScene
 $('explore3').onclick=()=>launch()
 $('preview').onclick=()=>launch(route.p)
-if(location.hash==='#visibility')openTask('map')
+addEventListener('popstate',()=>{const then=afterBack;afterBack=null;navigate();then?.()})
+navigate()
 
 ;(() => {
  const canvas=$('coverShow'), pen=canvas.getContext('2d'), toggle=$('coverToggle')
