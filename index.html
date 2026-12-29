@@ -52,7 +52,7 @@ aside button{font-size:14px}
 #fields label:first-child{flex:1;min-width:0}
 #fields input{display:block;width:100%;height:46px;background:#1b2a40;border:1px solid #53637a;border-radius:8px;font-size:16px;padding:9px;margin:4px 0 10px}
 #fields #floor{width:68px}
-#calculate,#preview,#plaza,#matches button,#routes button{width:100%;margin-bottom:6px}
+#calculate,#preview,#plaza,#gps,#matches button,#routes button{width:100%;margin-bottom:6px}
 #privacy,#modelWarning,#assumption,#explanation{font-size:12px;color:var(--muted)}
 #feedback,#message{color:var(--gold);font-size:14px;margin:6px 0}
 #matches button,#routes button{text-align:left;overflow-wrap:anywhere}
@@ -135,6 +135,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 <button id="back">← Inicio</button><button id="switch"></button>
 <h2 id="task"></h2>
 <p id="help"></p>
+<button id="gps" type="button">Usar mi ubicación</button>
 <form id="finder" role="search" autocomplete="off">
 <div id="fields">
 <label>Dirección<input type="search" id="address" aria-label="Buscar dirección en Santiago Centro" aria-controls="matches" placeholder="Ej. España 229" maxlength="100" spellcheck="false"></label>
@@ -227,12 +228,19 @@ function bursts(m){
  return (!off.length?'Se verían los fuegos a toda altura.':!on.length?'No se vería ninguna altura de fuegos.':'Se verían los fuegos '+list(on)+', pero no los '+list(off)+'.')+' La punta de la torre '+(m&1?'se ve.':'queda oculta.')
 }
 const colors=['#506075','#ffbc66','#79cbff','#61f2c6']
+let raster
 function draw(){
  if(!grid||!showing)return
- const w=canvas.width=canvas.clientWidth,h=canvas.height=canvas.clientHeight
+ const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
+ // Visibility cells are painted at CSS resolution and scaled up; labels, pins
+ // and routes are drawn in device pixels so they stay sharp on dense screens.
+ const ratio=devicePixelRatio||1
+ canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+ raster||=document.createElement('canvas')
+ raster.width=w;raster.height=h
  const point=([x,y])=>[w/2+(x-cx)*scale,h/2+(y-cy)*scale]
- const img=ctx.createImageData(w,h),bytes=img.data
+ const img=new ImageData(w,h),bytes=img.data
  const palette=Array.from({length:256},(_,v)=>{
   const g=v>>4&7
   const hex=g<3?['#081322','#142335','#16426a'][g]:colors[count(v)]
@@ -245,7 +253,10 @@ function draw(){
    bytes[k++]=c[0];bytes[k++]=c[1];bytes[k++]=c[2];bytes[k++]=255
   }
  }
- ctx.putImageData(img,0,0)
+ raster.getContext('2d').putImageData(img,0,0)
+ ctx.imageSmoothingEnabled=false
+ ctx.drawImage(raster,0,0,canvas.width,canvas.height)
+ ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 12px Segoe UI, sans-serif'
  const occupied=[]
  for(const [rank,name,x,y,angle] of labels){
@@ -282,32 +293,69 @@ function frame(points){
  cx+=20/scale
  draw()
 }
-let drag
+// Pointers currently down on the map, in canvas CSS pixels.
+const fingers=new Map()
+let drag,pinch,queued
+const spot=e=>{const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function refresh(){queued||=requestAnimationFrame(()=>{queued=0;draw()})}
+// Change the zoom while the map point (wx,wy) stays under the screen point (x,y).
+function zoomAt(next,x,y,wx,wy){
+ const u=x-canvas.clientWidth/2,v=y-canvas.clientHeight/2
+ wx??=cx+u/scale;wy??=cy+v/scale
+ scale=Math.max(.03,Math.min(3,next))
+ cx=wx-u/scale;cy=wy-v/scale
+}
+function span(){
+ const [a,b]=[...fingers.values()]
+ return [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(a[0]-b[0],a[1]-b[1])||1]
+}
 canvas.onpointerdown=e=>{
- canvas.setPointerCapture(e.pointerId)
- drag=[e.clientX,e.clientY,cx,cy]
+ // A primary pointer starts a new gesture, so drop any pointer whose release was lost.
+ if(e.isPrimary){fingers.clear();pinch=null}
+ try{canvas.setPointerCapture(e.pointerId)}catch{}
+ fingers.set(e.pointerId,spot(e))
+ if(fingers.size===1)drag=[...spot(e),cx,cy]
+ else if(fingers.size===2){
+  const [x,y,d]=span()
+  pinch=[d,scale,cx+(x-canvas.clientWidth/2)/scale,cy+(y-canvas.clientHeight/2)/scale]
+  drag=null
+ }
 }
 canvas.onpointermove=e=>{
- if(!drag)return
- cx=drag[2]-(e.clientX-drag[0])/scale
- cy=drag[3]-(e.clientY-drag[1])/scale
- draw()
+ if(!fingers.has(e.pointerId))return
+ const [x,y]=spot(e)
+ fingers.set(e.pointerId,[x,y])
+ if(pinch&&fingers.size===2){
+  const [mx,my,d]=span()
+  zoomAt(pinch[1]*d/pinch[0],mx,my,pinch[2],pinch[3])
+ }else if(drag&&fingers.size===1){
+  cx=drag[2]-(x-drag[0])/scale
+  cy=drag[3]-(y-drag[1])/scale
+ }else return
+ refresh()
 }
-canvas.onpointercancel=()=>drag=null
-canvas.onpointerup=e=>{
- if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<6){
-  const x=cx+(e.offsetX-canvas.width/2)/scale,y=cy+(e.offsetY-canvas.height/2)/scale
-  const i=picks.findIndex(({p})=>Math.hypot(p[0]-x,p[1]-y)*scale<16)
-  if(i>=0)choose(i)
-  else if(!grade(x,y)||grade(x,y)===2)$('message').textContent='Marca un punto dentro de Santiago Centro, fuera del agua.'
-  else locate(['Punto del mapa',[x,y]])
+canvas.onpointerup=canvas.onpointercancel=e=>{
+ if(!fingers.delete(e.pointerId))return
+ const [x,y]=spot(e)
+ if(pinch){
+  // Keep panning with the finger that stays down; lifting it is not a tap.
+  pinch=null
+  drag=fingers.size===1?[...fingers.values().next().value,cx,cy,true]:null
+  return
  }
- drag=null
+ if(e.type==='pointerup'&&drag&&!drag[4]&&Math.hypot(x-drag[0],y-drag[1])<6){
+  const a=cx+(x-canvas.clientWidth/2)/scale,b=cy+(y-canvas.clientHeight/2)/scale
+  const i=picks.findIndex(({p})=>Math.hypot(p[0]-a,p[1]-b)*scale<16)
+  if(i>=0)choose(i)
+  else if(!grade(a,b)||grade(a,b)===2)$('message').textContent='Marca un punto dentro de Santiago Centro, fuera del agua.'
+  else locate(['Punto del mapa',[a,b]])
+ }
+ if(!fingers.size)drag=null
 }
-function zoom(f){scale=Math.max(.03,Math.min(3,scale*f));draw()}
+function zoom(f,x=canvas.clientWidth/2,y=canvas.clientHeight/2){zoomAt(scale*f,x,y);draw()}
 $('plus').onclick=()=>zoom(1.5)
 $('minus').onclick=()=>zoom(1/1.5)
-canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25)}
+canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25,...spot(e))}
 canvas.onkeydown=e=>{
  if(e.key==='Enter'&&grade(cx,cy)&&grade(cx,cy)!==2)locate(['Punto del mapa',[cx,cy]])
  else if(e.key==='+')zoom(1.5)
@@ -337,7 +385,7 @@ function openTask(next){
  const home=mode==='house'
  $('task').textContent=home?'Vista desde casa':mode==='nearby'?'Mejores puntos cercanos':'Mapa de visibilidad'
  $('switch').textContent=home?'Buscar lugares →':'Desde casa →'
- $('help').textContent=home?'Busca tu dirección y elige tu piso. También puedes marcar el edificio en el mapa.':'Busca una dirección o toca el mapa para comparar hasta tres lugares a pie.'
+ $('help').textContent=home?'Busca tu dirección y elige tu piso. También puedes usar tu ubicación o marcar el edificio en el mapa.':'Busca una dirección, usa tu ubicación o toca el mapa para comparar hasta tres lugares a pie.'
  floorInput.parentElement.hidden=floorInput.disabled=!home
  $('panel').scrollTop=0
  $('reset').click()
@@ -359,6 +407,24 @@ $('homeLink').onclick=$('back').onclick=()=>{
 }
 $('creditsBtn').onclick=()=>$('credits').showModal()
 $('dismiss').onclick=()=>$('credits').close()
+// The position is only projected onto the local grid; it is never sent anywhere.
+$('gps').onclick=()=>{
+ const button=$('gps'),seen=revision
+ const finish=text=>{button.disabled=false;if(seen===revision)$('message').textContent=text}
+ if(!navigator.geolocation)return finish('Este navegador no permite usar tu ubicación. Busca una dirección o marca el punto en el mapa.')
+ button.disabled=true
+ $('message').textContent='Buscando tu ubicación… No sale de este dispositivo.'
+ navigator.geolocation.getCurrentPosition(async({coords})=>{
+  await ready
+  const p=grid&&parseLocation(coords.latitude.toFixed(6)+', '+coords.longitude.toFixed(6))
+  if(!p||grade(...p)===2)return finish('Tu ubicación está fuera del área del mapa (Santiago Centro). Busca una dirección o marca un punto en el mapa.')
+  button.disabled=false
+  if(seen!==revision)return
+  locate(['Mi ubicación',p])
+  await pending
+  if(chosen?.[1]===p&&coords.accuracy>30)$('message').textContent='Ubicación aproximada (±'+Math.round(coords.accuracy)+' m). Si el punto A no está donde corresponde, tócalo en el mapa.'
+ },error=>finish(error.code===1?'No diste permiso para usar tu ubicación. Busca una dirección o marca el punto en el mapa.':'No pudimos obtener tu ubicación. Inténtalo de nuevo o marca el punto en el mapa.'),{enableHighAccuracy:true,timeout:12000,maximumAge:30000})
+}
 $('plaza').onclick=()=>{if(mode==='house')openTask('nearby');locate(['Bandejón de la Alameda',[1474,3058]])}
 function locate([name,p]){
  if(!floorInput.reportValidity())return
