@@ -60,6 +60,8 @@ aside button{font-size:14px}
 #routes span{display:block;font-size:12px;color:#cbd7e5}
 #street,#answer{display:block;border-top:1px solid var(--line);padding-top:12px;margin:12px 0}
 strong{color:var(--lime);font-size:19px}
+#answer[data-grade=Incierta] strong{color:var(--gold)}
+#answer[data-grade="Poco probable"] strong{color:#ff938a}
 #levels{display:flex;gap:5px;margin:9px 0}
 #levels span{background:#29364a;padding:6px;flex:1;border-radius:6px;font-size:12px}
 #levels .clear{color:#83edc9;background:#18433f}
@@ -127,7 +129,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 <div id="map">
 <canvas id="chart" tabindex="0" aria-label="Mapa de visibilidad. Flechas para moverse, más y menos para acercar o alejar, Enter para seleccionar el centro."></canvas>
 <div id="tools"><button id="plus" aria-label="Acercar">+</button><button id="minus" aria-label="Alejar">−</button><button id="reset" aria-label="Centrar en la Torre Entel">◎</button></div>
-<div id="legend"><span>Fuegos a nivel de calle</span> <b>3/3</b> <b>2/3</b> <b>1/3</b> <b>0/3</b></div>
+<div id="legend"><span>Vista desde la calle</span> <b>Completa</b> <b>Parcial</b> <b>Limitada</b> <b>Sin vista</b></div>
 </div>
 <aside id="panel">
 <button id="back">← Inicio</button><button id="switch"></button>
@@ -138,36 +140,37 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 <label>Dirección<input type="search" id="address" aria-label="Buscar dirección en Santiago Centro" aria-controls="matches" placeholder="Ej. España 229" maxlength="100" spellcheck="false"></label>
 <label>Piso<input type="number" id="floor" min="1" max="100" step="1" required inputmode="numeric" value="1"></label>
 </div>
-<button id="calculate" aria-describedby="privacy" type="submit"><span id="actionLabel">Buscar con Photon</span><span aria-hidden="true">↗</span></button>
+<button id="calculate" aria-describedby="privacy" type="submit"><span id="actionLabel">Buscar dirección</span><span aria-hidden="true">↗</span></button>
 <div id="privacy">Al buscar, envías la dirección a Photon (Komoot), no el piso. Omite datos personales.</div>
 <div id="feedback" role="status"></div>
 <div id="matches"></div>
-<p id="modelWarning">No todos los edificios del modelo coinciden con su forma oficial. Las diferencias de forma y altura pueden afectar la estimación de visibilidad.</p>
+<p id="modelWarning">Es una estimación: el modelo simplifica la forma y la altura de los edificios, y no todos coinciden con la realidad. El resultado puede variar.</p>
 <section id="answer" aria-live="polite" hidden>
 <strong id="chance"></strong>
 <div id="explanation"></div>
 <div id="levels"></div>
 <div id="assumption"></div>
 <details><summary>Cómo se calcula</summary>
-Se traza la vista desde una ventana orientada hacia la torre. Piso 1: ojos a 1,65 m del suelo. Cada piso adicional suma 3 m. Se comparan el relieve y los techos con cuatro alturas hipotéticas sobre la punta. ✓ indica vista libre y ×, bloqueo en el escenario central.
-<p>Probable: se ven al menos tres alturas incluso con edificios un 20 % más altos y pisos de 2,7 m. Poco probable: ninguna es visible incluso con edificios un 20 % más bajos y pisos de 3,3 m. Los demás casos son inciertos. Es una prueba de sensibilidad, no una probabilidad estadística. Las copas son aproximadas. No conocemos tu ventana, los edificios faltantes ni el espectáculo real.</p>
-El mapa de colores es una referencia a nivel de calle. El cálculo de visibilidad se realiza en este dispositivo.
+Calculamos la vista desde una ventana que mira hacia la torre. En el piso 1, los ojos están a 1,65 m del suelo, y cada piso adicional suma 3 m. Comparamos el terreno y los techos con cuatro alturas: la punta de la torre y fuegos a 50, 100 y 200 m sobre ella (bajos, medios y altos). ✓ indica vista libre y ×, vista tapada en el cálculo central.
+<p>«Probablemente sí»: se ven al menos tres de esas alturas incluso si los edificios fueran un 20 % más altos y los pisos midieran 2,7 m. «Probablemente no»: no se ve ninguna incluso si los edificios fueran un 20 % más bajos y los pisos midieran 3,3 m. Los demás casos son inciertos. Es una prueba de sensibilidad, no una probabilidad estadística. Las copas son aproximadas. No conocemos tu ventana, los edificios faltantes ni el espectáculo real.</p>
+El mapa de colores muestra la vista desde la calle. Todo el cálculo se hace en este dispositivo.
 </details>
 </section>
 </form>
 <p id="message" role="status"></p>
 <section id="street" hidden><strong id="summary"></strong><p id="obstacle"></p>
-<button id="here">Caminar desde A</button> <button id="identify">¿Qué bloquea la vista?</button>
+<button id="here">Recorrer en 3D desde A</button> <button id="identify">¿Qué bloquea la vista?</button>
 <p id="access"></p></section>
 <div id="routes"></div>
 <div id="selectedRoute" hidden>
 <button id="preview">Vista previa desde aquí ↗</button>
 <details id="directions"><summary>Cómo llegar a pie</summary><p id="connection"></p><ol id="legs"></ol></details>
 </div>
-<button id="plaza">Probar el bandejón de la Alameda</button>
+<button id="plaza">Ver un ejemplo: bandejón de la Alameda</button>
 <details><summary>Cómo leer el mapa</summary>
-<p>Los colores y porcentajes indican cuántas de tres alturas simuladas (+50, +100 y +200 m sobre la punta) se ven desde la calle a 1,65 m. No representan una probabilidad ni la duración del espectáculo. La punta se evalúa por separado.</p>
-<p>El modelo aproxima relieve, techos y copas opacas. No todos los edificios coinciden con su forma oficial. Las rutas usan la red de OpenStreetMap y no incluyen cierres del evento, barreras temporales ni aforo. Confirma el acceso en terreno.</p>
+<p>Los colores muestran cuánto de los fuegos se vería desde la calle, con los ojos a 1,65 m del suelo. Probamos tres alturas de fuegos: 50, 100 y 200 m sobre la punta de la torre. Completa: se ven las tres. Parcial: dos. Limitada: una. Sin vista: ninguna.</p>
+<p>El porcentaje es esa misma proporción. No es una probabilidad ni la duración del espectáculo. Si se ve o no la torre se indica aparte.</p>
+<p>El modelo aproxima el terreno, los techos y las copas de los árboles. No todos los edificios coinciden con su forma oficial. Las rutas usan la red de OpenStreetMap y no incluyen cierres del evento, barreras temporales ni aforo. Confirma el acceso en terreno.</p>
 </details>
 </aside>
 </section>
@@ -205,7 +208,24 @@ function cell(x,y){
 function grade(x,y){return cell(x,y)>>4&7}
 const mask=(x,y)=>cell(x,y)&15
 function count(m){return +(!!(m&2))+(!!(m&4))+(!!(m&8))}
-function coverage(m){return Math.round(count(m)*100/3)+' % de alturas visibles · '+count(m)+'/3'}
+const views=['Sin vista','Vista limitada','Vista parcial','Vista completa']
+const percent=m=>' ('+Math.round(count(m)*100/3)+' %)'
+function coverage(m){return views[count(m)]+' · '+count(m)+' de 3 alturas'+percent(m)}
+function tally(m){
+ const n=count(m)
+ return 'De las tres alturas de fuegos que probamos, '+(n>1?'se ven '+n:n?'se ve 1':'no se ve ninguna')+percent(m)+'.'
+}
+const tip=m=>'Torre '+(m&1?'visible':'oculta')
+function verdict(status,m){
+ if(status==='Probable')return 'Probablemente sí los verás'
+ if(status==='Poco probable')return 'Probablemente no los verás'
+ return count(m)>1?'Puede que los veas, pero no es seguro':count(m)?'Puede que veas solo una parte':'Es difícil que los veas'
+}
+function bursts(m){
+ const names=['bajos','medios','altos'],on=names.filter((_,i)=>m&2<<i),off=names.filter((_,i)=>!(m&2<<i))
+ const list=a=>a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:a[0]
+ return (!off.length?'Se verían los fuegos a toda altura.':!on.length?'No se vería ninguna altura de fuegos.':'Se verían los fuegos '+list(on)+', pero no los '+list(off)+'.')+' La punta de la torre '+(m&1?'se ve.':'queda oculta.')
+}
 const colors=['#506075','#ffbc66','#79cbff','#61f2c6']
 function draw(){
  if(!grid||!showing)return
@@ -352,13 +372,13 @@ floorInput.oninput=()=>{revision++;answer.hidden=true;blocked=null;draw()}
 floorInput.onchange=()=>{if(chosen&&floorInput.checkValidity())locate(chosen)}
 function describe(result){
  const b=result?.blocker
- return b?'Obstáculo principal hacia la punta: '+b.name+' · a '+b.distance+' m · altura estimada '+b.height+' m. Marcado con ×.':''
+ return b?'Lo que más tapa la vista hacia la torre: '+b.name+', a '+b.distance+' m, de unos '+b.height+' m de alto. Está marcado con × en el mapa.':''
 }
 async function compare(token,p){
  await ready
  if(token!==revision||!grid)return
  if(mode==='house'){
-  $('message').textContent='Analizando techos y copas…'
+  $('message').textContent='Calculando la vista desde tu ventana…'
   try{
    const {items,trees,terrain}=await geometry()
    if(token!==revision)return
@@ -366,17 +386,19 @@ async function compare(token,p){
    if(!result)throw Error()
    const visible=result.scenarios[1]
    const m=result.heights.reduce((n,h,i)=>visible.includes(h)?n|(1<<i):n,0)
-   $('chance').textContent=coverage(m)
-   $('explanation').textContent='Piso '+floorInput.value+' · Punta '+(m&1?'visible':'oculta')+' · '+result.status
-   $('levels').replaceChildren(...result.heights.map(h=>{
+   answer.dataset.grade=result.status
+   $('chance').textContent=verdict(result.status,m)
+   $('explanation').textContent='Piso '+floorInput.value+' · '+bursts(m)
+   $('levels').replaceChildren(...result.heights.map((h,i)=>{
     const el=document.createElement('span')
     el.className=visible.includes(h)?'clear':''
-    el.textContent=(visible.includes(h)?'✓ ':'× ')+(h?'+'+h+' m':'Punta')
+    el.textContent=(visible.includes(h)?'✓ ':'× ')+['Torre','Bajos','Medios','Altos'][i]
+    el.title=h?'Fuegos a '+h+' m sobre la punta de la torre':'Punta de la torre'
     return el
    }))
    const b=result.blocker
    blocked=b?[b.x,b.y]:null
-   $('assumption').textContent=[result.mismatch?'Piso por encima del edificio estimado.':!result.host?'Sin edificio identificado; altura hipotética.':'Ventana orientada hacia la torre.',describe(result),result.canopy.length?'Las copas podrían obstruir la vista.':'','Porcentaje de tres alturas simuladas, no probabilidad.'].join(' ')
+   $('assumption').textContent=[result.mismatch?'El piso que indicaste es más alto que el edificio de nuestro modelo, por eso el resultado es incierto.':!result.host?'No encontramos un edificio en ese punto: calculamos como si hubiera una ventana a esa altura.':'Suponemos una ventana que mira hacia la torre.',describe(result),result.canopy.length?'Los árboles podrían tapar parte de la vista.':'',tally(m),'Bajos, medios y altos son fuegos a 50, 100 y 200 m sobre la punta de la torre. Es una estimación, no una probabilidad.'].filter(Boolean).join(' ')
    answer.hidden=false;$('message').textContent=''
    frame(blocked?[p,blocked]:[p])
    answer.scrollIntoView({block:'nearest'})
@@ -385,18 +407,18 @@ async function compare(token,p){
  }
  const m=mask(...p)
  $('street').hidden=false
- $('summary').textContent=grade(...p)<3?'A · Origen en un edificio':'A · '+coverage(m)+' · Punta '+(m&1?'visible':'oculta')
+ $('summary').textContent=grade(...p)<3?'A · Tu punto está dentro de un edificio':'A · '+views[count(m)]+' de los fuegos'
  $('here').hidden=!outdoor(...p)
  $('identify').hidden=grade(...p)<=3
- $('obstacle').textContent=grade(...p)<3?'La comparación empieza en la red peatonal cercana.':reason(...p)
+ $('obstacle').textContent=grade(...p)<3?'Buscamos lugares a partir de la calle más cercana.':(tally(m)+' '+(m&1?'También se ve la punta de la torre. ':grade(...p)>3?'':'La punta de la torre queda oculta. ')+reason(...p)).trim()
  picks=recommend(net,...p,mask)
  $('message').textContent=''
- $('access').textContent=picks.length?'Acceso desde A a la red: ≈ '+picks[0].offset+' m en línea recta, aparte del recorrido. Mejor vista primero, hasta 1,6 km.':'Sin ruta cercana con vista. Prueba otro punto.'
+ $('access').textContent=picks.length?'Ordenados de mejor a peor vista, hasta 1,6 km a pie. La distancia se cuenta desde la calle más cercana a A, que está a unos '+picks[0].offset+' m en línea recta.':'No encontramos un lugar con vista a menos de 1,6 km a pie. Prueba con otro punto.'
  picks.forEach((candidate,i)=>{
   const button=document.createElement('button')
-  button.textContent=(i+1)+'. '+nearest(candidate.p)+' · '+(candidate.distance?candidate.distance+' m a pie':'Inicio de ruta')
+  button.textContent=(i+1)+'. '+nearest(candidate.p)+' · '+(candidate.distance?candidate.distance+' m a pie':'en tu punto de partida')
   const note=document.createElement('span')
-  note.textContent=coverage(candidate.mask)+' · Punta '+(candidate.mask&1?'visible':'oculta')
+  note.textContent=coverage(candidate.mask)+' · '+tip(candidate.mask)
   button.append(note);button.onclick=()=>choose(i);$('routes').append(button)
  })
  if(picks.length)choose(0)
@@ -405,7 +427,7 @@ async function compare(token,p){
 }
 function reason(x,y){
  const g=grade(x,y),m=mask(x,y)
- return (m!==([15,14,12,8,0][g-3])?'Posible bloqueo por árboles. ':'')+(g>3?'Los edificios o el relieve ocultan la punta.':'')
+ return (m!==([15,14,12,8,0][g-3])?'Los árboles podrían tapar parte de la vista. ':'')+(g>3?'Los edificios o el terreno tapan la punta de la torre.':'')
 }
 function nearest([x,y]){
  let best=Infinity,name='Punto peatonal'
@@ -420,7 +442,7 @@ function choose(i){
  blocked=null
  Array.from($('routes').children).forEach((el,k)=>el.setAttribute('aria-pressed',String(i===k)))
  $('selectedRoute').hidden=false
- $('connection').textContent=(route.distance?'Sigue la línea blanca desde el inicio de la ruta. ':'El punto sugerido coincide con el inicio de la ruta. ')+reason(...route.p)+' Verifica cruces y cierres.'
+ $('connection').textContent=(route.distance?'Sigue la línea blanca del mapa. ':'El lugar sugerido está en tu punto de partida. ')+reason(...route.p)+' Revisa cruces y cierres de calles en el camino.'
  $('legs').replaceChildren(...route.legs.map(l=>{
   const item=document.createElement('li')
   item.textContent=l.name+' · '+Math.round(l.d)+' m hacia el '+['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'][l.heading]
@@ -441,7 +463,7 @@ $('identify').onclick=async()=>{
   const check=predictView(...origin,...tower,1,items,terrain,trees)
   const b=check?.blocker
   blocked=b?[b.x,b.y]:null
-  $('obstacle').textContent=describe(check)||'No se identificó un edificio concreto. El relieve o la resolución de la cuadrícula pueden influir.'
+  $('obstacle').textContent=describe(check)||'No encontramos un edificio puntual que tape la vista. Puede ser el terreno o un detalle que el mapa no alcanza a mostrar.'
   if(blocked)frame([origin,blocked])
  }catch{if(token===revision)$('obstacle').textContent='No se pudo identificar el obstáculo. Vuelve a intentar.'}
 }
@@ -624,7 +646,7 @@ function predictView(a,b,tx,ty,floor,items,terrain,trees=[]){
  }
  function updateSearchAction(){
   const picked=chosen&&chosen[0]===address.value
-  $('actionLabel').textContent=picked?'Calcular visibilidad':'Buscar con Photon'
+  $('actionLabel').textContent=picked?'Calcular visibilidad':'Buscar dirección'
   $('privacy').hidden=!!picked
  }
  function photonQuery(text){
@@ -642,14 +664,14 @@ function predictView(a,b,tx,ty,floor,items,terrain,trees=[]){
   const request=pendingSearch=new AbortController()
   const timeout=setTimeout(()=>request.abort(),12000)
   submitAddress.disabled=true
-  feedback.textContent='Buscando en Photon…'
+  feedback.textContent='Buscando la dirección…'
   try{
    const response=await fetch('https://photon.komoot.io/api/?'+params,{
     signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'
    })
    if(request!==pendingSearch)return
    if(!response.ok){
-    feedback.textContent=response.status===429?'Photon está recibiendo muchas consultas. Espera un momento y vuelve a buscar.':'Photon no pudo responder ('+response.status+'). Reintenta o marca un punto en el mapa.'
+    feedback.textContent=response.status===429?'El buscador de direcciones (Photon) está recibiendo muchas consultas. Espera un momento y vuelve a buscar.':'El buscador de direcciones (Photon) no respondió (error '+response.status+'). Vuelve a intentar o marca el punto en el mapa.'
     return
    }
    const {features}=await response.json()
@@ -671,14 +693,14 @@ function predictView(a,b,tx,ty,floor,items,terrain,trees=[]){
     if(matches.children.length===6)break
    }
    if(!matches.firstChild){
-    feedback.textContent=number?'Photon no encontró el número '+number+' en la comuna. Prueba solo la calle o marca el punto en el mapa.':'Sin resultados de Photon en Santiago Centro. Revisa el nombre o marca un punto en el mapa.'
+    feedback.textContent=number?'No encontramos el número '+number+' en la comuna. Prueba solo con la calle o marca el punto en el mapa.':'No encontramos esa dirección en Santiago Centro. Revisa el nombre o marca el punto en el mapa.'
     return
    }
-   feedback.textContent='Elige un resultado para calcular la visibilidad.'
+   feedback.textContent='Elige un resultado para calcular la vista.'
    matches.firstChild.focus({preventScroll:true})
    matches.firstChild.scrollIntoView({block:'nearest'})
   }catch{
-   if(request===pendingSearch)feedback.textContent=request.signal.aborted?'Photon tardó demasiado. Vuelve a buscar o marca un punto en el mapa.':'No se pudo consultar Photon. Revisa la conexión o marca un punto en el mapa.'
+   if(request===pendingSearch)feedback.textContent=request.signal.aborted?'El buscador de direcciones (Photon) tardó demasiado. Vuelve a buscar o marca el punto en el mapa.':'No pudimos conectar con el buscador de direcciones (Photon). Revisa tu conexión o marca el punto en el mapa.'
   }finally{
    clearTimeout(timeout)
    if(request===pendingSearch){pendingSearch=null;submitAddress.disabled=false}
@@ -767,7 +789,7 @@ async function launch(p){
   $('stage').append(frame)
  }catch{if(id===stageId)$('loading').textContent='No se pudo cargar el visor. Vuelve al mapa e inténtalo de nuevo.'}
 }
-window.streetReadout=(x,y)=>grade(x,y)>=3?{summary:coverage(mask(x,y))+' · Punta '+(mask(x,y)&1?'visible':'oculta'),note:reason(x,y)}:null
+window.streetReadout=(x,y)=>grade(x,y)>=3?{summary:coverage(mask(x,y))+' · '+tip(mask(x,y)),note:reason(x,y)}:null
 window.leaveScene=leaveScene
 window.returnMap=()=>{leaveScene();openTask('map')}
 $('close3').onclick=leaveScene
