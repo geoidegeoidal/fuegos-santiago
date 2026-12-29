@@ -962,7 +962,7 @@ async function loadMap(){
 }
 async function asset(name){
  if(embedded[name])return inflate(decode(embedded[name]))
- const res=await fetch(name+'?v=planner4',{credentials:'omit'})
+ const res=await fetch(name+'?v=planner5',{credentials:'omit'})
  if(!res.ok)throw Error()
  const bytes=new Uint8Array(await res.arrayBuffer())
  return name==='analysis.bin'?inflate(bytes):bytes
