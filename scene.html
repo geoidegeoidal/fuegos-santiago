@@ -469,7 +469,7 @@ body.walking #eyePanel{left:calc(3vw + 164px);right:auto;max-width:calc(94vw - 3
 <aside><div id="info" role=status></div>
 <details><summary>Controles y datos del modelo</summary>
 Arrastra para desplazarte. Usa la rueda o dos dedos para ajustar el zoom. Arrastra con el botón derecho para girar e inclinar la vista. Selecciona un edificio para consultar el origen de su altura y verlo de cerca. Usa Abc para mostrar u ocultar los nombres de las calles. Teclado: flechas, + / −, Q / E. Esc anula la selección.
-<p>El modelo incluye 27.278 volúmenes, no propiedades individuales. Faltan algunas construcciones y otras están agrupadas. Los techos a dos aguas sin datos explícitos son estimaciones. <a href="https://download.bbbike.org/osm/bbbike/Santiago/">Datos de OSM vía BBBike</a>. Las alturas son orientativas. La Catedral, La Moneda, el <a href="https://www.mnba.gob.cl/historia-del-museo">Museo de Bellas Artes</a> y la <a href="https://informacioncorporativa.entel.cl/recorrido-virtual-torre-entel">Torre Entel</a> tienen modelos arquitectónicos aproximados. Al seleccionar una parte, se muestra la altura de esa parte. Las texturas de fachadas y techos son sintéticas, no fotografías de cada edificio. Las ventanas encendidas, los locales, los faroles y el cielo nocturno son ilustrativos: no provienen de un catastro. Relieve adaptado de <a href="https://research-information.bris.ac.uk/en/datasets/fabdem-v1-2/">FABDEM v1-2</a> (Neal, Hawker et al., University of Bristol), ~30 m de resolución, recortado e interpolado, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Copas representativas y alturas estimadas a partir de <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">CHMv2, Meta y WRI (2026)</a>, imágenes de origen © 2016 Vantor, consultado el 15/12/2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Datos recortados y agrupados; no es un censo. Forma y tronco ilustrativos. La vista de calle advierte de posibles obstrucciones por copas; el mapa y el cálculo por piso no las incluyen.</p>
+<p>El modelo incluye 27.278 volúmenes, no propiedades individuales. Faltan algunas construcciones y otras están agrupadas. Los techos a dos aguas sin datos explícitos son estimaciones. <a href="https://download.bbbike.org/osm/bbbike/Santiago/">Datos de OSM vía BBBike</a>. Las alturas son orientativas. La Catedral, La Moneda, el <a href="https://www.mnba.gob.cl/historia-del-museo">Museo de Bellas Artes</a> y la <a href="https://informacioncorporativa.entel.cl/recorrido-virtual-torre-entel">Torre Entel</a> tienen modelos arquitectónicos aproximados. Al seleccionar una parte, se muestra la altura de esa parte. Las texturas de fachadas y techos son sintéticas, no fotografías de cada edificio. Las ventanas encendidas, los locales, las cortinas metálicas, los grafitis, los colores de las casas bajas, la pintura de calles y soleras, los faroles y el cielo nocturno son ilustrativos: no provienen de un catastro. Relieve adaptado de <a href="https://research-information.bris.ac.uk/en/datasets/fabdem-v1-2/">FABDEM v1-2</a> (Neal, Hawker et al., University of Bristol), ~30 m de resolución, recortado e interpolado, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Copas representativas y alturas estimadas a partir de <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">CHMv2, Meta y WRI (2026)</a>, imágenes de origen © 2016 Vantor, consultado el 15/12/2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Datos recortados y agrupados; no es un censo. Forma y tronco ilustrativos. La vista de calle advierte de posibles obstrucciones por copas; el mapa y el cálculo por piso no las incluyen.</p>
 Posibles construcciones adicionales: <a href="https://sites.research.google/open-buildings/">Google Open Buildings v3</a> (5.398; confianza de detección ≥ 0,75 y datos de altura de 2023). Otras plantas de edificios: <a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft Global ML Building Footprints</a> (2.904). Estimaciones satelitales: <a href="https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1">Google Open Buildings 2.5D Temporal, 2023</a> (ODbL), mediana de los píxeles válidos dentro de cada planta. Algunas alturas de 5 m pueden ser valores provisionales. Límite comunal: <a href="https://github.com/caracena/chile-geojson/blob/master/13.geojson">Chile GeoJSON</a> · Datos cartográficos adaptados bajo licencia <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>. Geometría disponible en este archivo.</details></aside>
 <footer><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright">Colaboradores de OpenStreetMap</a></footer>
 <div id=state role=status>Cargando Santiago…</div>
@@ -919,6 +919,17 @@ async function start(){
  let count=0,ground=0
  function add([x,y],z,k,light=1,u=0,id=0){buf.set([x,z,y,k,light,u,id],7*count++)}
  const styles={house:1,terrace:1,commercial:2,retail:2,supermarket:2,industrial:3,warehouse:3,garage:3,apartments:4,residential:4,church:5,office:6}
+ // Illustrative street fronts, fixed per building: no register of shops or paint exists here.
+ // 0 plain, 1 closed roller shutters, 2 lit shop, plus 4 for a low old building.
+ // Civic buildings by name, the inner volumes of La Moneda, and low halls over
+ // 3,000 m2 (12,100 square units) keep the plain front: they are not houses or shops.
+ const civic=/\b(iglesia|bas[ií]lica|catedral|parroquia|capilla|templo|convento|palacio|museo|mercado|teatro|biblioteca|estaci[oó]n|ministerio|congreso|tribunal(es)?|municipalidad|moneda|aduana)\b/i
+ function frontage(id,h,use,name,area){
+  if(use===3||use===5||[1853,1854,2348,2422,2665,2704,6776].includes(id)||civic.test(name||'')||h<9&&area>12100)return 0
+  const low=h<9&&use<3?4:0,luck=Math.abs(Math.sin(id*12.9898)*43758.5453)%1
+  const plain=use===1?.9:low?.42:use?0:.2
+  return low+(luck<plain?0:luck<plain+(1-plain)*.17?2:1)
+ }
 
  for(let j=0;j<365;j++)for(let i=0;i<395;i++){
   const a=-5200+i*32,b=-1120+j*32
@@ -930,13 +941,18 @@ async function start(){
   if(k!==6)continue
   const id=k===6?index+1:0
   const top=meta?.osm==="way/944936374"?32:h?h*2:k*.01
-  const style=styles[meta?.building]||0
+  let area=0
+  for(let i=0;i<tri.length;i+=3){
+   const p=points[tri[i]],q=points[tri[i+1]],r=points[tri[i+2]]
+   area+=Math.abs((q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1]))/2
+  }
+  const use=styles[meta?.building]||0,style=use+8*frontage(id,h,use,meta?.name,area)
   for(const i of tri)add(points[i],top-(drop?.[i]||0),k,drop?1:0,0,id)
   if(!id)ground=count
   for(let i=0;i<walls.length;i+=2){
    const a=points[walls[i]],b=points[walls[i+1]],dx=b[0]-a[0],dy=b[1]-a[1]
    const len=Math.hypot(dx,dy)||1,light=.81+.19*(dx*.5-dy*.86)/len
-   const wall=(p,z)=>add(p,z===top?z-(drop?.[walls[i+(p===a?0:1)]]||0):z,7+Math.min(180,h)*.001,style,p===a?0:(len>4?Math.max(1,Math.round(len/6.5))*6.5:len),id)
+   const wall=(p,z)=>add(p,z===top?z-(drop?.[walls[i+(p===a?0:1)]]||0):z,7+Math.min(180,h)*.001,style,p===a?0:(len>4?Math.max(1,Math.round(len/(style&32?4.8:6.5)))*6.5:len),id)
    wall(a,m*2);wall(b,m*2);wall(b,top);wall(a,m*2);wall(b,top);wall(a,top)
   }
  }
@@ -962,7 +978,73 @@ async function start(){
  // Illustrative street lighting. No lamp inventory exists here: posts stand on the
  // kerb of the mapped roads and along park paths, at a usual spacing.
  const lamps=[],glowWidth=1580,glowHeight=1460
+ // Axis of the named streets, followed through their label anchors in short steps.
+ // visit gets each point, its direction and whether the walk goes on from the last one.
+ function followStreets(low,high,visit){
+  const step=6
+  streetData.forEach(([rank,name,a,b,angle,room],k)=>{
+   if(rank<low||rank>high)return
+   const linked=([r,n,u,v]=[])=>r===rank&&n===name&&Math.hypot(u-a,v-b)<172
+   const next=streetData[k+1],u=Math.cos(angle),v=Math.sin(angle)
+   if(!linked(streetData[k-1]))for(let t=Math.min(74,room);t>0;t-=step)visit(a-u*t,b-v*t,u,v,t<Math.min(74,room))
+   const [p,q,far]=linked(next)?[next[2]-a,next[3]-b,1]:[u*Math.min(74,room),v*Math.min(74,room),0]
+   const length=Math.hypot(p,q),n=Math.max(1,Math.round(length/step))
+   for(let i=0;i<n+1-far;i++)visit(a+p*i/n,b+q*i/n,p/length,q/length,i>0||linked(streetData[k-1])||room>step)
+  })
+ }
+ // Yellow line of two-lane streets: the mapped carriageway centres it, and it stops
+ // where the width changes, at crossings and squares.
+ function centreLines(texels){
+  const cost=new Float32Array(glowWidth*glowHeight).fill(1e9)
+  const clear=(a,b,u,v)=>{
+   let t=0
+   while(t<30&&cells[Math.floor((a+u*t+5200)/4)+3160*Math.floor((b+v*t+1120)/4)]>>3===6)t+=.5
+   return t
+  }
+  let run=[]
+  const draw=()=>{
+   if(run.length>7){
+    const mean=list=>list.map((_,i)=>{
+     const part=list.slice(Math.max(0,i-8),i+9)
+     return part.reduce((s,p)=>s+p,0)/part.length
+    })
+    // Twice: the 2 m cells of the carriageway edge must not show as bends.
+    const smooth=mean(mean(run.map(p=>p[4])))
+    const line=run.map(([a,b,u,v],i)=>[a-v*smooth[i],b+u*smooth[i]])
+    for(let i=2;i<line.length-2;i++){
+     const [a,b]=line[i-1],[p,q]=line[i],length=Math.hypot(p-a,q-b)
+     let u=(p-a)/length,v=(q-b)/length
+     // One sign for both ways of drawing a street.
+     const side=u-v>0?1:-1
+     for(let y=Math.ceil((Math.min(b,q)+1096)/8-.5);y<=(Math.max(b,q)+1144)/8-.5;y++)for(let x=Math.ceil((Math.min(a,p)+5176)/8-.5);x<=(Math.max(a,p)+5224)/8-.5;x++){
+      const dx=x*8-5196-a,dy=y*8-1116-b,t=dx*u+dy*v,off=(dy*u-dx*v)*side
+      const past=Math.max(0,-t,t-length),price=Math.abs(off)+9*past,n=x+glowWidth*y
+      if(Math.abs(off)>24||past>12||price>=cost[n])continue
+      // Texels past the line keep its distance too, or blending would draw a ghost of it.
+      cost[n]=price
+      texels[4*n+2]=Math.max(0,Math.min(255,Math.round(128+10*off)))
+      texels[4*n+3]=past||Math.abs(off)>12?0:255
+     }
+    }
+   }
+   run=[]
+  }
+  followStreets(1,2,(a,b,u,v,on)=>{
+   const left=clear(a,b,-v,u),right=clear(a,b,v,-u),wide=left+right
+   if(!on||run.length&&Math.hypot(a-run.at(-1)[0],b-run.at(-1)[1])>9)draw()
+   if(wide>13&&wide<27&&left&&right)run.push([a,b,u,v,(left-right)/2])
+   else draw()
+  })
+  draw()
+ }
  function lightStreets(){
+  // The widest streets get tall posts with two arms: two back to back at one place,
+  // marked by a full extra turn in their angle.
+  const avenue=new Uint8Array(glowWidth*glowHeight)
+  if(rich)followStreets(0,0,(a,b)=>{
+   const i=Math.floor((a+5200)/8),j=Math.floor((b+1120)/8)
+   for(let v=-3;v<=3;v++)for(let u=-3;u<=3;u++)if(u*u+v*v<10)avenue[i+u+glowWidth*(j+v)]=1
+  })
   const taken=new Uint8Array(3160*2920),ways=[[1,0],[-1,0],[0,1],[0,-1]]
   const beside=(n,kind)=>cells[n+1]>>3===kind?0:cells[n-1]>>3===kind?1:cells[n+3160]>>3===kind?2:cells[n-3160]>>3===kind?3:-1
   for(let j=16;j<2904;j++)for(let i=16;i<3144;i++){
@@ -977,7 +1059,11 @@ async function start(){
     taken.fill(1,n+3160*v-wide,n+3160*v+wide+1)
    }
    const [a,b]=ways[way],x=i*4-5198-a,z=j*4-1118-b
-   lamps.push(x,relief(x,z),z,Math.atan2(a,b))
+   // A tall post has a second arm pointing away from the road: only where that arm is not inside a building.
+   const rear=Math.floor((x-4.92*a+5200)/4)+3160*Math.floor((z-4.92*b+1120)/4)
+   const angle=Math.atan2(a,b),tall=street>=0&&avenue[(i>>1)+glowWidth*(j>>1)]&&(cells[rear]&7)!==1
+   lamps.push(x,relief(x,z),z,tall?angle+2*Math.PI:angle)
+   if(tall)lamps.push(x,relief(x,z),z,angle+3*Math.PI)
   }
   // Red: lamp light on the ground. Green: how open the place is to the sky.
   const pool=new Float32Array(glowWidth*glowHeight),built=new Float32Array(pool.length)
@@ -1004,12 +1090,13 @@ async function start(){
   }
   blur(1,glowWidth,glowHeight,glowWidth)
   blur(glowWidth,1,glowWidth,glowHeight)
-  const texels=new Uint8Array(pool.length*2)
+  const size=rich?4:2,texels=new Uint8Array(pool.length*size)
   for(let i=0;i<pool.length;i++){
-   texels[2*i]=255*(1-Math.exp(-1.25*pool[i]))
-   texels[2*i+1]=255*(1-Math.min(1,built[i]))
+   texels[size*i]=255*(1-Math.exp(-1.25*pool[i]))
+   texels[size*i+1]=255*(1-Math.min(1,built[i]))
   }
-  const map=new THREE.DataTexture(texels,glowWidth,glowHeight,THREE.RGFormat,THREE.UnsignedByteType)
+  if(rich)centreLines(texels)
+  const map=new THREE.DataTexture(texels,glowWidth,glowHeight,rich?THREE.RGBAFormat:THREE.RGFormat,THREE.UnsignedByteType)
   map.minFilter=map.magFilter=THREE.LinearFilter
   map.needsUpdate=true
   return map
@@ -1302,8 +1389,11 @@ async function start(){
  grove.add(sky)
  const spots=new THREE.InstancedBufferAttribute(new Float32Array(lamps),4)
  const heads=new THREE.BufferGeometry()
- heads.setAttribute('position',new THREE.Float32BufferAttribute(lamps.flatMap((_,n)=>n%4?[]:[
-  lamps[n]+3.4*Math.sin(lamps[n+3]),lamps[n+1]+16.6,lamps[n+2]+3.4*Math.cos(lamps[n+3])]),3))
+ heads.setAttribute('position',new THREE.Float32BufferAttribute(lamps.flatMap((_,n)=>{
+  if(n%4)return []
+  const [x,y,z,turn]=lamps.slice(n,n+4),tall=turn>4
+  return [x+(tall?4.1:3.4)*Math.sin(turn),y+(tall?23.6:16.6),z+(tall?4.1:3.4)*Math.cos(turn)]
+ }),3))
  const glows=new THREE.Points(heads,new THREE.ShaderMaterial({
   uniforms,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:`
    uniform float night,screenHeight;
@@ -1328,9 +1418,9 @@ async function start(){
  }))
  glows.frustumCulled=false
  grove.add(glows)
- // A post is three ribbons turned to the eye: mast, arm and head.
+ // A post is four ribbons turned to the eye: mast, two for the curved arm, and head.
  const rod=[],end=[],index=[]
- for(const [from,to,wide] of [[[0,0],[0,17],.13],[[0,17],[3.6,17.2],.10],[[2.7,17.1],[4.1,17.2],.26]]){
+ for(const [from,to,wide] of [[[0,0],[0,14.6],.12],[[0,14.5],[.8,16.5],.10],[[.74,16.42],[3.3,17.2],.09],[[2.8,17.05],[4.1,17.2],.24]]){
   const n=end.length/3
   for(const [t,s] of [[0,-1],[0,1],[1,-1],[1,1]]){rod.push(...from,...to);end.push(t,s,wide)}
   index.push(n,n+1,n+2,n+2,n+1,n+3)
@@ -1346,7 +1436,7 @@ async function start(){
    attribute vec3 end;
    varying vec3 pos;
    varying float high,side;
-   vec3 place(vec2 m){return spot.xyz+vec3(sin(spot.w)*m.x,m.y,cos(spot.w)*m.x);}
+   vec3 place(vec2 m){m*=spot.w>4.?vec2(1.2,1.42):vec2(1.);return spot.xyz+vec3(sin(spot.w)*m.x,m.y,cos(spot.w)*m.x);}
    void main(){
     pos=place(mix(rod.xy,rod.zw,end.x));
     vec3 ray=pos-cameraPosition;
@@ -1361,7 +1451,7 @@ async function start(){
    varying float high,side;
    void main(){
     float turn=1.-.8*side*side;
-    vec3 c=night>.5?vec3(.034,.041,.062)+lampTint*turn*(.09+.30*smoothstep(13.,17.,high)):vec3(.33,.35,.36)*(.5+.5*turn);
+    vec3 c=night>.5?vec3(.034,.041,.062)+lampTint*turn*(.09+.30*smoothstep(12.,17.,high)):vec3(.33,.35,.36)*(.5+.5*turn);
     gl_FragColor=vec4(night>.5?veil(c,pos,1.):c,1.);
    }`
  }))
@@ -1410,16 +1500,23 @@ vec3 tile(sampler2D atlas,vec2 uv,float index){
  vec2 st=.5*(offset+.005+.99*fract(uv));
  return textureGrad(atlas,st,.495*dFdx(uv),.495*dFdy(uv)).rgb;
 }
+float covered(vec2 at,float level){
+ return smoothstep(1.5,4.5,texture2D(bake,at).r*560.-level);
+}
 float occlusion(vec3 normal){
  vec3 lightPos=pos+normal*1.1;
  vec2 delta=(lightPos.xz+vec2(-.82,-.54)*lightPos.y-shadowCenter)/4096.;
  float fade=1.-smoothstep(.39,.49,max(abs(delta.x),abs(delta.y)));
+ vec2 at=.5+delta;
+#ifdef RICH
  float blocked=0.;
- for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++){
-  float top=texture2D(bake,.5+delta+vec2(float(u),float(v))*stepSize).r*560.;
-  blocked+=smoothstep(1.5,4.5,top-lightPos.y);
- }
+ for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++)blocked+=covered(at+vec2(float(u),float(v))*stepSize,lightPos.y);
  return fade*blocked/9.;
+#else
+ // Five taps instead of nine: light mode pays for the street fronts here.
+ vec2 side=vec2(stepSize,0.);
+ return fade*.2*(covered(at,lightPos.y)+covered(at+side,lightPos.y)+covered(at-side,lightPos.y)+covered(at+side.yx,lightPos.y)+covered(at-side.yx,lightPos.y));
+#endif
 }
 float hash(vec3 p){
  p=fract(p*vec3(.1031,.1130,.0973));
@@ -1427,7 +1524,7 @@ float hash(vec3 p){
  return fract((p.x+p.y)*p.z);
 }
 vec4 inside(vec4 a,vec4 b,float p,float w){
- return smoothstep(a-w,a+w,vec4(p))*(1.-smoothstep(b-w,b+w,vec4(p)));
+ return clamp((p-a)*(.5/w)+.5,0.,1.)-clamp((p-b)*(.5/w)+.5,0.,1.);
 }
 #ifdef LAND
 vec3 ground(float k){
@@ -1444,16 +1541,34 @@ vec3 ground(float k){
  if(material!=1.)grain=mix(grain,tile(groundMap,mat2(.8,.6,-.6,.8)*pos.xz/43.,material),.45);
  grain*=1.+.13*sin(pos.x*.061+2.*sin(pos.z*.043))*sin(pos.z*.071+2.*sin(pos.x*.037));
 #endif
+ // Sidewalks are grey concrete slabs; the promenade keeps a paler tone.
+ if(material==1.){
+  grain=mix(grain,vec3(dot(grain,vec3(.33,.5,.17))),.75);
+  c=k==4.?vec3(.86,.85,.82):vec3(.66,.66,.65);
+ }
  return mix(c,grain,.79);
 }
 // Where a carriageway ends: a dirty gutter on its side, a concrete kerb on the other.
 vec3 trim(vec3 c,bool road,float far,float cell){
  float seen=1.-smoothstep(.05,.2,cell);
  if(road)return c*(1.-.42*seen*exp(-far*1.1));
- return mix(c,vec3(.74,.72,.67),.8*seen*(1.-smoothstep(.45,.5+cell*4.,far)));
+ // A share of the blocks has its kerb painted yellow, in runs of some 25 m.
+ bool yellow=hash(vec3(floor(pos.xz/52.),3.))<.45;
+ return mix(c,yellow?vec3(.80,.62,.13):vec3(.74,.72,.67),(yellow?.9:.8)*seen*(1.-smoothstep(.45,.5+cell*4.,far)));
 }
 // The land raster has 2 m cells. Weigh the classes around the point with a smooth
 // kernel, so two materials meet along a curve instead of a staircase.
+#ifdef RICH
+// Yellow centre line of ordinary streets. Blue holds the signed distance to the axis
+// and alpha where a line runs, so it stays thin and straight between coarse texels.
+vec3 centreLine(vec3 c){
+ vec4 axis=texture2D(glowMap,(pos.xz+vec2(5200.,1120.))/vec2(12640.,11680.));
+ if(axis.a<.55)return c;
+ float off=(axis.b*255.-128.)*.1,wide=fwidth(off);
+ float worn=.62+.38*smoothstep(.25,.55,c.g+.12*sin(pos.x*1.7)*sin(pos.z*1.3));
+ return mix(c,vec3(.82,.62,.12),worn*clamp((.14+wide*.5-abs(off))/max(wide,.05),0.,1.)*min(1.,.28/max(wide,.01)));
+}
+#endif
 vec3 terrain(vec2 spot,inout float k){
  vec4 near=vec4(0.),rest=vec4(0.);
 #ifdef RICH
@@ -1483,6 +1598,9 @@ vec3 terrain(vec2 spot,inout float k){
  vec3 c=ground(k);
  float edge=first-second,cell=max(fwidth(spot.x),fwidth(spot.y));
  float soft=clamp(cell*2.5,.05,1.);
+#ifdef RICH
+ if(k==5.)c=centreLine(c);
+#endif
  if(second<=0.||other<0.)return c;
  bool kerbed=k==5.||other==5.;
  if(kerbed)c=trim(c,k==5.,edge*2.7,cell);
@@ -1494,12 +1612,67 @@ vec3 terrain(vec2 spot,inout float k){
  return c;
 }
 #else
+// One piece of an atlas tile. Its footprint comes from the wall coordinates, so a
+// piece can change from bay to bay without a seam.
+vec3 cut(sampler2D atlas,vec2 uv,vec2 scale,vec2 wall,float index){
+ vec2 offset=vec2(mod(index,2.),1.-floor(index*.5));
+ return textureGrad(atlas,.5*(offset+.005+.99*uv),.495*scale*dFdx(wall),.495*scale*dFdy(wall)).rgb;
+}
+#ifdef RICH
+// Spray paint made of swollen rounds and wavy strokes: colour patches, never letters.
+vec3 spray(vec3 c,vec2 p,float width,float luck,float blur){
+ float s=luck*91.7,seen=1.-smoothstep(.15,.5,blur);
+ if(seen<=0.)return c;
+ float hue=fract(s*1.7);
+ vec3 fill=hue<.30?vec3(.62,.64,.66):hue<.48?vec3(.30,.52,.72):hue<.62?vec3(.72,.30,.42):hue<.76?vec3(.42,.60,.30):hue<.88?vec3(.78,.62,.22):vec3(.10,.10,.12);
+ vec3 line=hue<.88?vec3(.07,.07,.09):vec3(.78,.78,.76);
+ if(luck<.32){
+  vec2 q=p+.30*vec2(sin(p.y*1.7+s),sin(p.x*1.3+s*2.));
+  float n=floor(q.x/1.5),d=9.,hole=9.;
+  for(int i=-1;i<=1;i++){
+   float m=n+float(i);
+   if(m<.5||m>width/1.5-1.6)continue;
+   vec2 at=q-vec2((m+.5)*1.5+.25*sin(m*5.1+s),2.3+.4*fract(s*.37)+.30*sin(m*3.7+s*1.3));
+   vec2 size=vec2(.95+.15*sin(m*7.+s),1.35+.30*sin(m*2.3+s));
+   d=min(d,length(at/size)-1.);
+   hole=min(hole,length((at-vec2(.1,.35*sin(m*4.+s)))/vec2(.16,.34))-1.);
+  }
+  c=mix(c,line,.9*seen*smoothstep(.16+blur,.16,d));
+  c=mix(c,fill*(.8+.25*p.y/3.),.92*seen*smoothstep(blur,0.,d)*smoothstep(0.,blur*2.+.1,hole));
+ }
+ for(int i=0;i<2;i++){
+  float t=s*(2.3+float(i)*1.9),pace=2.4+1.3*fract(t),k=(p.x+.5*p.y)*pace+t,from=width*.5*fract(t*.71);
+  // Leaning strokes of three uneven waves: a scrawl, not a zigzag that reads as W or M.
+  float curve=1.1+2.6*fract(t*.43)+.20*sin(k)+.24*sin(k*1.71+2.)+.13*sin(k*3.3+t);
+  float slope=pace*(.20*cos(k)+.41*cos(k*1.71+2.)+.43*cos(k*3.3+t));
+  float off=abs(p.y-curve)/sqrt((1.-.5*slope)*(1.-.5*slope)+slope*slope);
+  c=mix(c,i==0?line:fill,.85*seen*smoothstep(.06+blur,.06,off)*step(from,p.x)*step(p.x,from+2.+2.4*fract(t*.9)));
+ }
+ return c;
+}
+#endif
+// Dull paints of a closed roller shutter over its ribbed metal.
+// at: position inside this shutter, in units; width: how wide it is.
+vec3 shutter(vec3 c,vec2 at,float width,float luck,float id){
+ float tone=fract(id*.4142);
+ c*=tone<.40?vec3(.94,.96,.98):tone<.62?vec3(.60,.65,.69):tone<.80?vec3(.60,.70,.66):vec3(.82,.70,.58);
+#ifdef RICH
+ if(luck<.6)c=spray(c,at,width,luck,max(fwidth(mat.z),fwidth(altitude)));
+#endif
+ return c*(.70+.30*smoothstep(0.,2.2,at.y));
+}
+// Painted stucco over the relief of the old house photo: white, cream, ochre, blue, teal.
+vec3 stucco(vec3 c,float t,float v){
+ vec3 paint=t<.28?vec3(.89,.88,.84):t<.54?vec3(.88,.80,.63):t<.73?vec3(.76,.58,.32):t<.87?vec3(.22,.38,.60):vec3(.20,.50,.50);
+ if(v>.815&&fract(t*37.)>.45)paint=mix(paint,vec3(.92,.90,.85),.85);
+ return mix(c,paint*c.g*1.5,smoothstep(.10,.26,c.r-c.b));
+}
 // Lights behind a grid of up to 4 by 4 openings in one facade tile.
 vec3 rooms(vec2 uv,vec2 wide,vec4 left,vec4 right,vec4 low,vec4 high,vec3 glass,float id,float share,float cool){
  vec2 f=fract(uv);
  vec4 a=inside(left,right,f.x,wide.x),b=inside(low,high,f.y,wide.y);
  vec2 cell=floor(uv)*4.+vec2(dot(step(.5*(right.xyz+left.yzw),vec3(f.x)),vec3(1.)),dot(step(.5*(high.xyz+low.yzw),vec3(f.y)),vec3(1.)));
- float luck=hash(vec3(cell+17.,id)),mood=hash(vec3(cell.yx+71.,id));
+ float luck=hash(vec3(cell+17.,id)),mood=fract(luck*57.);
  vec3 tint=mood>1.-cool?vec3(.80,.90,1.):mix(vec3(1.,.60,.28),vec3(1.,.83,.58),fract(mood*5.));
  float mask=dot(a,vec4(1.))*dot(b,vec4(1.))*step(luck,share);
  vec3 close=mask*tint*(.22+1.5*dot(glass,vec3(.3,.6,.1)))*(.5+.8*fract(mood*13.));
@@ -1566,64 +1739,118 @@ void main(){
  if(k==7.){
   float h=max(1.,round((mat.x-7.)*10000.)*.1);
   float floors=max(1.,floor(h/3.15+.4));
-  float kind=h>27.?(seed<.53?1.:seed<.81?3.:2.):seed<.44?0.:seed<.87?2.:1.;
+  // Slabs are mostly plain concrete with balconies; glass fronts are the exception.
+  float kind=h>27.?(seed<.60?1.:seed<.68?3.:2.):seed<.44?0.:seed<.87?2.:1.;
   if(id==2348.||id==2422.||id==2665.)kind=0.;
   // Stop just short of the roof line, where the tile would start its next floor.
   vec2 uv=vec2(mat.z/26.,min(altitude/(2.*h),.998)*floors*.25);
-  float style=round(mat.y);
+  // Each wall carries its use and the street front chosen for the building.
+  float code=round(mat.y),style=mod(code,8.),front=floor(code/8.);
+  bool low=front>3.5;
+  front=mod(front,4.);
   if(style==4.)kind=1.;
   if(style==5.)kind=0.;
   if(style==6.)kind=seed>.6?3.:2.;
   bool stone=id==2665.||id==2422.||id==2704.||id==6776.;
-  bool house=style==1.||(style==0.&&h<8.&&seed<.42);
   float floorY=uv.y*4.;
-  // Shops at street level: mapped commercial buildings, and an illustrative share of the rest.
-  bool shop=!house&&floorY<1.&&id!=2348.&&(style==2.||style==6.||style==4.||(style==0.&&h>=8.&&fract(id*.217)>.36));
-  vec2 wide=max(fwidth(uv)*.7,vec2(.004));
-  if(style==3.)c=tile(streetMap,vec2(mat.z/26.,altitude/(2.*h)),2.);
-  else if(house){
-   vec2 st=vec2(mat.z/19.5,altitude/(2.*h));
-   bool small=h<5.2;
-   c=tile(streetMap,st,small?0.:3.);
-   if(night>.5){
-    vec2 blur=max(fwidth(st)*.7,vec2(.004));
-    beam=small?rooms(st,blur,vec4(.44,.745,2.,2.),vec4(.60,.90,3.,3.),vec4(.31,2.,2.,2.),vec4(.72,3.,3.,3.),c,id,.42,.05)
-     :rooms(st,blur,vec4(.09,.42,.75,2.),vec4(.26,.59,.92,3.),vec4(.18,.65,2.,2.),vec4(.43,.90,3.,3.),c,id,.36,.05);
+  bool shop=!low&&front>0.&&floorY<1.;
+  // One draw of luck per bay, per shop or per tower floor.
+  float luck=hash(low||shop?vec3(floor(mat.z/(low?6.5:19.5)),5.,id):vec3(floor(floorY),29.,id));
+  vec2 wall=vec2(mat.z,altitude),grid=uv,wide=max(fwidth(uv)*.7,vec2(.004));
+  // Openings of one tile that may be lit: left, right, low and high edges, and how many.
+  vec4 l=vec4(2.),r=vec4(3.),b=vec4(2.),t=vec4(3.);
+  float share=0.,cool=.05;
+  // Everything at street level is one piece of the street photos: choose it, then read it once.
+  // piece: 0 tower wall, 1 whole tile, 2 roller shutter, 3 lit shop, 4 stucco, 5 wooden door.
+  float piece=0.,sheet=1.,shine=1.;
+  vec2 at=vec2(0.),scale=vec2(1./19.5,.5*floors/h),inner=vec2(0.,altitude);
+  float width=4.13;
+  if(style==3.){
+   piece=1.;sheet=2.;scale=vec2(1./26.,.5/h);at=fract(wall*scale);
+  }else if(low){
+   // One or two storeys of painted stucco. Every bay takes one third of the old house
+   // photo: a door, or one of two tall barred windows. The cornice closes the top.
+   bool two=h>5.6;
+   float rise=two?h:2.*h,level=two&&altitude>=h?1.:0.,part=two?(level>.5?.75:.82):1.;
+   float v=level*.25+part*min(altitude/rise-level,.998),bay=floor(mat.z/6.5),x=fract(mat.z/6.5);
+   bool gate=level<.5&&mod(bay+floor(seed*9.),4.)<.5,fitted=level<.5&&front>0.&&!gate;
+   scale.y=part/rise;
+   if(fitted&&abs(x-.5)<.43&&v<.70){
+    piece=front>1.5&&luck<.75?3.:2.;
+    at=vec2(.695+.27*(x-.07)/.86,v*1.19);inner.x=(x-.07)*4.8;
+    shine=v>.645?.55:1.;
+   }else{
+    piece=gate&&abs(x-.50)<.355&&v>.06&&v<.73?5.:4.;sheet=0.;
+    at=vec2((gate?.016:mod(bay,2.)<.5?.351:.657)+.334*x,fitted&&v<.80?.06+.22*v:v);
+    if(two&&level<.5)shine=v>.80?.62:v>.765?1.12:1.;
+    if(!fitted&&!gate){
+     share=.15;grid=vec2(mat.z/6.5,level+v);wide=max(fwidth(wall)*vec2(.108,scale.y*.7),vec2(.004));
+     l.x=.225;r.x=.772;b.x=.30;t.x=.73;
+    }
    }
   }else if(shop){
-   vec2 st=vec2(mat.z/19.5,floorY);
-   c=tile(streetMap,st,1.);
-   if(night>.5){
-    float unit=hash(vec3(floor(st.x),5.,id)),tone=fract(unit*31.);
-    vec2 blur=max(fwidth(st)*.7,vec2(.004)),f=fract(st);
-    float glass=dot(inside(vec4(.045,.285,.70,2.),vec4(.25,.645,.955,3.),f.x,blur.x),vec4(1.))*inside(vec4(.06),vec4(.60),f.y,blur.y).x;
-    beam=step(unit,.34)*glass*c*(.25+c)*mix(vec3(2.0,1.55,1.05),vec3(1.6,1.65,1.6),step(.6,fract(unit*17.)));
-    float sign=inside(vec4(.05),vec4(.95),f.x,blur.x).x*inside(vec4(.865),vec4(.965),f.y,blur.y).x;
-    // A lit panel with darker blocks reads as lettering from across the street.
-    vec3 paint=tone<.45?vec3(1.,.80,.52):tone<.70?vec3(.82,.25,.17):tone<.88?vec3(.55,.72,1.):vec3(.24,.68,.40);
-    beam+=step(.55,fract(unit*7.))*sign*paint*mix(.14,.48,step(.5,hash(vec3(floor(f.x*58.),unit*90.,id))));
+   at=fract(vec2(mat.z/19.5,floorY));
+   bool open=front>1.5&&luck<.72,first=at.x<.68;
+   vec2 pane=first?vec2(.038,.665):vec2(.692,.966);
+   piece=open?3.:1.;
+   if(!open){
+    inner.x=(at.x-pane.x)*19.5;width=(pane.y-pane.x)*19.5;
+    if(at.x>pane.x&&at.x<pane.y&&at.y>.03&&at.y<.835)piece=2.;
+    // Frames and fascias change from one building to the next: dark, grey or pale.
+    else shine=1.+1.3*step(.35,fract(id*.217))*fract(id*.531);
+    if(!first)luck=fract(luck*31.);
    }
-  }else{
-   c=tile(wallsMap,uv,kind);
-   if(night>.5&&!stone){
-    // Offices keep whole floors lit; homes light up room by room.
-    float strip=hash(vec3(floor(floorY),29.,id));
-    if(kind==0.)beam=rooms(uv,wide,vec4(.110,.388,.550,.792),vec4(.220,.475,.640,.900),vec4(.056,.271,.530,.796),vec4(.147,.389,.636,.915),c,id,.30,.06);
-    if(kind==1.)beam=rooms(uv,wide,vec4(.062,.287,.566,.787),vec4(.255,.488,.750,.935),vec4(.010,.222,.484,.741),vec4(.145,.398,.650,.905),c,id,.34,.09);
-    if(kind==2.)beam=rooms(uv,wide,vec4(.022,.272,.517,.769),vec4(.238,.485,.733,.975),vec4(.018,.258,.502,.752),vec4(.164,.406,.653,.912),c,id,strip>.86?.75:.17,.22);
-    if(kind==3.)beam=rooms(uv,wide,vec4(.018,.267,.510,.760),vec4(.247,.489,.738,.985),vec4(.018,.243,.486,.740),vec4(.224,.462,.717,.974),c*1.5,id,strip>.80?.82:.12,.30);
+  }else if(night>.5&&!stone){
+   // Offices keep whole floors lit; homes light up room by room.
+   if(kind==0.){share=.30;cool=.06;l=vec4(.110,.388,.550,.792);r=vec4(.220,.475,.640,.900);b=vec4(.056,.271,.530,.796);t=vec4(.147,.389,.636,.915);}
+   if(kind==1.){share=.34;cool=.09;l=vec4(.062,.287,.566,.787);r=vec4(.255,.488,.750,.935);b=vec4(.010,.222,.484,.741);t=vec4(.145,.398,.650,.905);}
+   if(kind==2.){share=luck>.86?.75:.17;cool=.22;l=vec4(.022,.272,.517,.769);r=vec4(.238,.485,.733,.975);b=vec4(.018,.258,.502,.752);t=vec4(.164,.406,.653,.912);}
+   if(kind==3.){share=luck>.80?.82:.12;cool=.30;l=vec4(.018,.267,.510,.760);r=vec4(.247,.489,.738,.985);b=vec4(.018,.243,.486,.740);t=vec4(.224,.462,.717,.974);}
+  }
+  if(id==6776.){uv=vec2(mat.z/31.,altitude/64.);kind=0.;}
+  if(piece==0.)c=tile(wallsMap,uv,kind);
+  else{
+   if(piece==2.){
+    // Ribs of the shutter in the shop photo, folded back and forth down to the ground.
+    at=vec2(.06+.56*inner.x/width,.65+.17*abs(mod(altitude/1.07,2.)-1.));scale=vec2(.0513,.159);
+   }
+   c=cut(streetMap,at,scale,wall,sheet);
+   if(piece==2.)c=shutter(c,inner,width,luck,id);
+   if(piece==4.)c=stucco(c,fract(id*.7549),at.y);
+   if(piece==5.&&seed<.75)c=dot(c,vec3(.4))*vec3(1.55,1.02,.70);
+   c*=shine;
+  }
+  if(night>.5){
+   if(share>0.)beam=rooms(grid,wide,l,r,b,t,kind==3.?c*1.5:c,id,share,cool);
+   if(piece==3.&&low)beam=step(.20,at.y)*step(at.y,.565)*c*(.2+c)*vec3(1.5,1.15,.78);
+   else if(piece==3.){
+    vec2 blur=max(fwidth(wall)*scale*.7,vec2(.004));
+    float tone=fract(luck*31.),glass=dot(inside(vec4(.045,.285,.70,2.),vec4(.25,.645,.955,3.),at.x,blur.x),vec4(1.))*inside(vec4(.06),vec4(.60),at.y,blur.y).x;
+    beam=glass*c*(.25+c)*mix(vec3(2.0,1.55,1.05),vec3(1.6,1.65,1.6),step(.6,fract(luck*17.)));
+    float sign=inside(vec4(.05),vec4(.95),at.x,blur.x).x*inside(vec4(.865),vec4(.965),at.y,blur.y).x;
+    // A lit panel with darker blocks: never readable as a real name.
+    vec3 paint=tone<.45?vec3(1.,.80,.52):tone<.70?vec3(.82,.25,.17):tone<.88?vec3(.55,.72,1.):vec3(.24,.68,.40);
+    float block=.5;
+#ifdef RICH
+    block=step(.5,hash(vec3(floor(at.x*58.),luck*90.,id)));
+#endif
+    beam+=step(.55,fract(luck*7.))*sign*paint*mix(.14,.48,block);
    }
   }
   if(id==2665.||id==2422.||id==2704.)c=tile(catMap,vec2(mat.z/16.,altitude/22.),0.);
-  if(id==6776.)c=tile(wallsMap,vec2(mat.z/31.,altitude/64.),0.);
   if(id==2348.)c=mix(c,vec3(.97,.93,.86),.35);
-  c*=mix(vec3(.92,.98,1.06),vec3(1.11,1.,.89),fract(id*.759));
+  c*=mix(vec3(.92,.98,1.06),vec3(1.11,1.,.89),low?.4:fract(id*.759));
   float light=clamp(dot(n,normalize(vec3(.82,1.,.54))),0.,1.);
   c*=.75+.49*light;
-  c*=mix(.68,1.,smoothstep(0.,13.,altitude));
+  c*=mix(.68,1.,smoothstep(0.,low?5.:13.,altitude));
   if(kind==3.&&!shop){
    float glance=pow(1.-abs(dot(n,normalize(cameraPosition-pos))),3.);
-   if(night>.5)beam+=.55*(.15+glance)*nightSky(reflect(normalize(pos-cameraPosition),n));
+#ifdef RICH
+   vec3 mirrored=nightSky(reflect(normalize(pos-cameraPosition),n));
+#else
+   const vec3 mirrored=vec3(.13,.13,.18);
+#endif
+   if(night>.5)beam+=.55*(.15+glance)*mirrored;
    else c+=vec3(.08,.106,.14)*glance;
   }
  }

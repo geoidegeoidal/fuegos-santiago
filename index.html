@@ -240,7 +240,7 @@ El mapa de colores muestra la vista desde la calle. Todo el cálculo se hace en 
 <footer><button id="creditsBtn">Fuentes y límites</button> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a><button id="coverToggle" type="button" hidden>Ⅱ Pausar fuegos</button></footer>
 <dialog id="credits"><button id="dismiss">Cerrar ×</button><h2>Datos del visor</h2>
 <p>Modelo ilustrativo, no oficial. Fachadas, copas y alturas aproximadas. La vista real depende también de tu ventana, el humo y el montaje.</p>
-<p>En el visor 3D, los faroles, las ventanas encendidas, los locales y el cielo nocturno son ilustrativos: no provienen de un catastro.</p>
+<p>En el visor 3D, los faroles, las ventanas encendidas, los locales, las cortinas metálicas, los grafitis, los colores de las casas bajas, la pintura de calles y soleras y el cielo nocturno son ilustrativos: no provienen de un catastro.</p>
 <p>Red peatonal y calles: © colaboradores de OpenStreetMap, ODbL. Búsqueda: Photon de Komoot. Edificios: OpenFreeMap, OpenMapTiles y OpenStreetMap; estimaciones de altura independientes.</p>
 <p>Relieve adaptado de <a href="https://research-information.bris.ac.uk/en/datasets/fabdem-v1-2/">FABDEM v1-2</a>, Neal, Hawker et al., Universidad de Bristol, recortado e interpolado, CC BY-NC-SA 4.0.</p>
 <p>Copas agrupadas: <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">CHMv2, Meta y WRI (2026)</a>, imágenes © 2016 Vantor. Consulta: 15/12/2026. CC BY 4.0.</p></dialog>
@@ -962,7 +962,7 @@ async function loadMap(){
 }
 async function asset(name){
  if(embedded[name])return inflate(decode(embedded[name]))
- const res=await fetch(name+'?v=planner3',{credentials:'omit'})
+ const res=await fetch(name+'?v=planner4',{credentials:'omit'})
  if(!res.ok)throw Error()
  const bytes=new Uint8Array(await res.arrayBuffer())
  return name==='analysis.bin'?inflate(bytes):bytes
