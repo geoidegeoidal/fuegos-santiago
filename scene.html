@@ -2861,6 +2861,8 @@ function predictView(a,b,tx,ty,floor,items,terrain,trees=[]){
  window.onresize=update
  if(embeddedView){
   document.body.classList.add('embedded')
+  // The planner draws its own "Volver" over the top left corner of this frame.
+  $('leave').textContent='Salir de la calle'
   $('sightMode').onclick=()=>parent.returnMap()
   if(config.point){
    const [a,b]=config.point
@@ -2881,45 +2883,46 @@ start().catch(e=>{$('state').textContent='No se pudo cargar el visor. '+e.messag
  .embedded.previewing #eyeTop{justify-content:flex-end}
  .embedded.explore header{padding:10px;height:70px}
  .embedded #mast{padding-left:125px}
- @media(max-width:760px){.embedded #mast #home{display:none}.embedded #mast{justify-content:flex-end;padding-left:0}.embedded #mast button{font-size:11px;padding:0 6px}}
- /* Planner look for the embedded controls: black, hard edges, flame colours. */
- .embedded{--poster:Impact,Haettenschweiler,"Avenir Next Condensed","HelveticaNeue-CondensedBlack","Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,"Roboto Mono",monospace}
- .embedded #play,.embedded #eyeTop button,.embedded #eyePanel button,.embedded #mast button,.embedded #steps button{background:#050505;color:#fff7e8;border:2px solid #fff7e8;border-radius:0;font:700 12px var(--mono);text-transform:uppercase;letter-spacing:.05em}
+ .embedded:not(.previewing) #eyeTop{left:125px}
+ @media(max-width:760px){.embedded:not(.previewing) #eyeTop{left:88px}.embedded #mast #home{display:none}.embedded #mast{justify-content:flex-end;padding-left:0}.embedded #mast button{font-size:11px;padding:0 6px}}
+ /* Planner look for the embedded controls: night panel, dotted rules, burst colours. */
+ .embedded{--poster:"Segoe UI Black",system-ui,-apple-system,"Arial Black",Roboto,"Helvetica Neue",sans-serif;--mono:system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+ .embedded #play,.embedded #eyeTop button,.embedded #eyePanel button,.embedded #mast button,.embedded #steps button{background:#0c0b22;color:#ffffff;border:2px dotted #ffffffa0;border-radius:0;font:700 12px var(--mono)}
  .embedded #steps button{font:24px Arial}
  .embedded #steps #run{font:700 10px var(--mono)}
- .embedded #eyeTop #aim,.embedded #steps #run[aria-pressed=true]{background:#ffe14a;color:#050505;border-color:#ffe14a}
- .embedded #steps #stepForward{background:#ff2e22;color:#050505;border-color:#ff2e22}
- .embedded #steps button:active{background:#fff7e8;color:#050505}
- body.embedded.walking #eyePanel{background:#050505;border:2px solid #fff7e8;border-radius:0}
- .embedded #streetResult{font:900 24px/1 var(--poster);font-synthesis-weight:none;text-transform:uppercase;color:#ffe14a;margin-bottom:5px}
- .embedded #eyeInfo,.embedded #eyeHelp,.embedded #treeNote{font-family:var(--mono);font-size:11px;color:#bdb6aa}
- .embedded #eyePanel #bearing{font-family:var(--mono);font-size:11px;color:#fff7e8}
- .embedded #treeNote.warning{color:#ff8a2a}
+ .embedded #eyeTop #aim,.embedded #steps #run[aria-pressed=true]{background:#ffd75e;color:#0c0b22;border-color:#ffd75e}
+ .embedded #steps #stepForward{background:#ff4fa3;color:#0c0b22;border-color:#ff4fa3}
+ .embedded #steps button:active{background:#ffffff;color:#0c0b22}
+ body.embedded.walking #eyePanel{background:#0c0b22;border:2px dotted #ffffffa0;border-radius:0}
+ .embedded #streetResult{font:900 24px/1 var(--poster);color:#ffd75e;margin-bottom:5px}
+ .embedded #eyeInfo,.embedded #eyeHelp,.embedded #treeNote{font-family:var(--mono);font-size:11px;color:#c9c6de}
+ .embedded #eyePanel #bearing{font-family:var(--mono);font-size:11px;color:#ffffff}
+ .embedded #treeNote.warning{color:#ff7a59}
  /* Camera bar, data panel, credits, loading note and explore panel in the same look. */
  .embedded nav,.embedded aside,.embedded footer,.embedded #state,.embedded header,.embedded select,.embedded #info button{border-radius:0!important}
- .embedded nav,.embedded aside,.embedded #state,.embedded.explore header{background:#050505!important;color:#fff7e8;border:2px solid #fff7e8;box-shadow:none}
- .embedded nav button{color:#fff7e8;border-bottom:2px solid #fff7e8;font-family:var(--mono)}
+ .embedded nav,.embedded aside,.embedded #state,.embedded.explore header{background:#0c0b22!important;color:#ffffff;border:2px dotted #ffffffa0;box-shadow:none}
+ .embedded nav button{color:#ffffff;border-bottom:2px dotted #ffffffa0;font-family:var(--mono)}
  .embedded nav button:last-child{border-bottom:0}
- .embedded nav button:hover{background:#fff7e8;color:#050505}
- .embedded nav small{color:#ffe14a}
- .embedded nav button:hover small{color:#050505}
- .embedded nav #streetToggle{font:700 12px var(--mono)!important;text-transform:uppercase;letter-spacing:.05em;background:#050505;color:#fff7e8}
- .embedded nav #streetToggle[aria-pressed=true]{background:#ffe14a;color:#050505}
- .embedded aside{font:11px/1.5 var(--mono);color:#bdb6aa}
- .embedded aside summary{font:700 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:#fff7e8}
- .embedded aside a,.embedded footer a{color:#fff7e8}
- .embedded #info:not(:empty){border-bottom:2px solid #fff7e8;color:#fff7e8}
- .embedded #info strong{font:700 12px var(--mono);text-transform:uppercase;letter-spacing:.05em}
- .embedded #info b{display:block;font:900 30px/1.1 var(--poster);font-synthesis-weight:none;color:#ffe14a!important}
- .embedded #info button{background:#050505;color:#fff7e8!important;border:2px solid #fff7e8;font:700 11px var(--mono)!important;text-transform:uppercase;letter-spacing:.05em;padding:6px 10px;margin:6px 0}
- .embedded #info button:hover{background:#fff7e8;color:#050505!important}
- .embedded footer{background:#050505;font-family:var(--mono);color:#bdb6aa}
- .embedded #state{font:900 22px/1 var(--poster);font-synthesis-weight:none;text-transform:uppercase}
+ .embedded nav button:hover{background:#ffffff;color:#0c0b22}
+ .embedded nav small{color:#ffd75e}
+ .embedded nav button:hover small{color:#0c0b22}
+ .embedded nav #streetToggle{font:700 12px var(--mono)!important;background:#0c0b22;color:#ffffff}
+ .embedded nav #streetToggle[aria-pressed=true]{background:#ffd75e;color:#0c0b22}
+ .embedded aside{font:12px/1.5 var(--mono);color:#c9c6de}
+ .embedded aside summary{font:700 12px var(--mono);color:#ffffff}
+ .embedded aside a,.embedded footer a{color:#ffffff}
+ .embedded #info:not(:empty){border-bottom:2px dotted #ffffffa0;color:#ffffff}
+ .embedded #info strong{font:700 12px var(--mono)}
+ .embedded #info b{display:block;font:900 30px/1.1 var(--poster);color:#ffd75e!important}
+ .embedded #info button{background:#0c0b22;color:#ffffff!important;border:2px dotted #ffffffa0;font:700 11px var(--mono)!important;padding:6px 10px;margin:6px 0}
+ .embedded #info button:hover{background:#ffffff;color:#0c0b22!important}
+ .embedded footer{background:#0c0b22;font-family:var(--mono);color:#c9c6de}
+ .embedded #state{font:900 22px/1 var(--poster);font-synthesis-weight:none}
  .embedded.explore header{height:auto}
  .embedded.explore #place{margin-bottom:0}
- .embedded select{background:#050505;color:#fff7e8;border:2px solid #fff7e8;font:700 13px var(--mono)}
- .embedded #mast #home{font:400 24px/1 var(--poster);font-synthesis-weight:none;text-transform:uppercase;letter-spacing:.03em;background:#050505!important;color:#fff7e8}
- .embedded #mast button:hover,body.embedded #mast button:focus-visible{background:#fff7e8;color:#050505}
+ .embedded select{background:#0c0b22;color:#ffffff;border:2px dotted #ffffffa0;font:700 13px var(--mono)}
+ .embedded #mast #home{font:900 19px/1 var(--poster);background:#0c0b22!important;color:#ffffff}
+ .embedded #mast button:hover,body.embedded #mast button:focus-visible{background:#ffffff;color:#0c0b22}
  </style></html>
 
 
