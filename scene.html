@@ -785,18 +785,24 @@ async function start(){
  if(cells.length!==3160*2920||dem.length!==396*366)throw Error('La cuadrícula del terreno no es válida')
  const landTexture=new THREE.DataTexture(cells,3160,2920,THREE.RedFormat,THREE.UnsignedByteType)
  landTexture.needsUpdate=true
- // Distance to the mapped edge of the carriageway (first number) and of pedestrian ground
- // (second) for the middle of every cell: from 128 up inside and from 127 down outside, 20 steps
- // to a unit, up to 6.35 units. It is measured from the outlines and not from the cells, so
- // blending between cells gives back a straight edge at any angle. For drawing only: walking and
- // the sight grades keep to the cells.
- const edges=new Uint8Array(2*3160*2920)
- function measureEdges(kind,channel){
-  const reach=6.35/4
+ // Distance to the mapped edge of the carriageway (first number), of pedestrian ground (second),
+ // of lawns and wooded ground (third) and of water (fourth) for the middle of every cell: from 128
+ // up inside and from 127 down outside, 20 steps to a unit, up to 6.35 units. It is measured from
+ // the outlines and not from the cells, so blending between cells gives back a straight edge at
+ // any angle. For drawing only: walking and the sight grades keep to the cells.
+ const span=lowPower?2:4
+ const edges=new Uint8Array(span*3160*2920)
+ // The block of 16 cells of a place, with all that lies off the grid in the outer ones.
+ const block=u=>Math.max(0,Math.min(255,Math.floor(u/16)))
+ function measureEdges(kinds,channel){
+  // Shapes of one kind are joined where they overlap or nearly touch, but for the light path,
+  // where that work is left out and each shape keeps its own outline.
+  const reach=6.35/4,join=span>2,shapes=[],corners=[],blocks=Array(65536)
   for(const [k,,,points,tri] of items){
-   if(k!==kind)continue
+   if(!kinds.includes(k))continue
    // Places in cells, counted from the middle of the first one.
    const n=points.length,us=Float64Array.from(points,p=>(p[0]+5198)/4),vs=Float64Array.from(points,p=>(p[1]+1118)/4),outline=new Set()
+   shapes.push([n,us,vs,outline])
    for(let i=0;i<tri.length;i+=3){
     const a=tri[i],b=tri[i+1],c=tri[i+2]
     // A side shared by two triangles lies inside: what is left over is the outline.
@@ -809,39 +815,81 @@ async function start(){
     const long=(us[r]-us[p])/(vs[r]-vs[p]),upper=(us[q]-us[p])/(vs[q]-vs[p]),lower=(us[r]-us[q])/(vs[r]-vs[q])
     for(let j=Math.max(0,Math.ceil(vs[p]));j<vs[r]&&j<2920;j++){
      const one=us[p]+(j-vs[p])*long,two=j<vs[q]?us[p]+(j-vs[p])*upper:us[q]+(j-vs[q])*lower,to=Math.min(3160,Math.max(one,two))
-     for(let i=Math.max(0,Math.ceil(Math.min(one,two)));i<to;i++)edges[2*(i+3160*j)+channel]=255
+     for(let i=Math.max(0,Math.ceil(Math.min(one,two)));i<to;i++)edges[span*(i+3160*j)+channel]=255
+    }
+    if(!join)continue
+    // The triangle goes to every block of 16 cells that it may reach.
+    const right=block(Math.max(us[a],us[b],us[c])),bottom=block(vs[r]),at=corners.length
+    corners.push(us[a],vs[a],us[b],vs[b],us[c],vs[c])
+    for(let j=block(vs[p]);j<=bottom;j++)for(let i=block(Math.min(us[a],us[b],us[c]));i<=right;i++)(blocks[i+256*j]??=[]).push(at)
+   }
+  }
+  // Whether a place lies on any of the shapes.
+  const covered=(u,v)=>{
+   const list=blocks[block(u)+256*block(v)]
+   if(list)for(const i of list){
+    const one=(u-corners[i+2])*(corners[i+1]-corners[i+3])-(corners[i]-corners[i+2])*(v-corners[i+3])
+    const two=(u-corners[i+4])*(corners[i+3]-corners[i+5])-(corners[i+2]-corners[i+4])*(v-corners[i+5])
+    const three=(u-corners[i])*(corners[i+5]-corners[i+1])-(corners[i+4]-corners[i])*(v-corners[i+1])
+    if(!((one<0||two<0||three<0)&&(one>0||two>0||three>0)))return true
+   }
+   return false
+  }
+  // Sides that end the ground, in pieces of at most two cells, because another shape may run
+  // along only part of a side. With the same ground 80 cm away on both sides nothing ends there:
+  // the side lies inside another shape, or along a gap too narrow to be real, which is closed.
+  const sides=[]
+  for(const [n,us,vs,outline] of shapes)for(const key of outline){
+   const a=Math.floor(key/n),b=key%n,whole=Math.hypot(us[b]-us[a],vs[b]-vs[a])
+   if(!whole)continue
+   const u=(us[b]-us[a])/whole,v=(vs[b]-vs[a])/whole,pieces=join?Math.ceil(whole/2):1,length=whole/pieces
+   // Pieces in a row that end the ground go on as one side.
+   let first=0
+   const keep=last=>{if(last>first)sides.push(us[a]+u*length*first,vs[a]+v*length*first,u,v,length*(last-first))}
+   for(let piece=0;piece<=pieces;piece++){
+    if(piece===pieces){keep(piece);break}
+    const x=us[a]+u*length*piece,y=vs[a]+v*length*piece,p=x+u*length,q=y+v*length
+    if(!join||!covered((x+p)/2-v*.4,(y+q)/2+u*.4)||!covered((x+p)/2+v*.4,(y+q)/2-u*.4))continue
+    keep(piece);first=piece+1
+    const right=Math.min(3159,Math.max(x,p)+.4),end=Math.min(2919,Math.max(y,q)+.4)
+    for(let j=Math.max(0,Math.ceil(Math.min(y,q)-.4));j<=end;j++)for(let i=Math.max(0,Math.ceil(Math.min(x,p)-.4));i<=right;i++){
+     const dx=i-x,dy=j-y,t=Math.max(0,Math.min(length,dx*u+dy*v))
+     if(Math.hypot(dx-t*u,dy-t*v)<.4)edges[span*(i+3160*j)+channel]=255
     }
    }
-   for(const key of outline){
-    const a=Math.floor(key/n),b=key%n,x=us[a],y=vs[a],length=Math.hypot(us[b]-x,vs[b]-y)
-    if(!length)continue
-    const u=(us[b]-x)/length,v=(vs[b]-y)/length,level=Math.abs(v)<1e-6,half=level?1e9:reach/Math.abs(v)
-    const left=Math.max(0,Math.min(x,us[b])-reach),right=Math.min(3159,Math.max(x,us[b])+reach),end=Math.min(2919,Math.max(y,vs[b])+reach)
-    for(let j=Math.max(0,Math.ceil(Math.min(y,vs[b])-reach));j<=end;j++){
-     // The strip along the edge covers one stretch of this row.
-     const dy=j-y,middle=level?x:x+dy*u/v,to=Math.min(right,middle+half)
-     for(let i=Math.ceil(Math.max(left,middle-half));i<=to;i++){
-      const dx=i-x,t=dx*u+dy*v
-      const far=t<0?Math.sqrt(dx*dx+dy*dy):t>length?Math.sqrt((dx-length*u)**2+(dy-length*v)**2):Math.abs(dx*v-dy*u)
-      if(far>=reach)continue
-      const m=2*(i+3160*j)+channel,steps=Math.round(far*80),was=edges[m]
-      if(was>127){if(128+steps<was)edges[m]=128+steps}
-      else if(127-steps>was)edges[m]=127-steps
-     }
+  }
+  for(let n=0;n<sides.length;n+=5){
+   const x=sides[n],y=sides[n+1],u=sides[n+2],v=sides[n+3],length=sides[n+4],p=x+u*length,q=y+v*length
+   const level=Math.abs(v)<1e-6,half=level?1e9:reach/Math.abs(v)
+   const left=Math.max(0,Math.min(x,p)-reach),right=Math.min(3159,Math.max(x,p)+reach),end=Math.min(2919,Math.max(y,q)+reach)
+   for(let j=Math.max(0,Math.ceil(Math.min(y,q)-reach));j<=end;j++){
+    // The strip along the piece covers one stretch of this row.
+    const dy=j-y,middle=level?x:x+dy*u/v,to=Math.min(right,middle+half)
+    for(let i=Math.ceil(Math.max(left,middle-half));i<=to;i++){
+     const dx=i-x,t=dx*u+dy*v
+     const far=t<0?Math.sqrt(dx*dx+dy*dy):t>length?Math.sqrt((dx-length*u)**2+(dy-length*v)**2):Math.abs(dx*v-dy*u)
+     if(far>=reach)continue
+     const m=span*(i+3160*j)+channel,steps=Math.round(far*80),was=edges[m]
+     if(was>127){if(128+steps<was)edges[m]=128+steps}
+     else if(127-steps>was)edges[m]=127-steps
     }
    }
   }
  }
- measureEdges(5,0)
- measureEdges(4,1)
- const edgeTexture=new THREE.DataTexture(edges,3160,2920,THREE.RGFormat,THREE.UnsignedByteType)
+ measureEdges([5],0)
+ measureEdges([4],1)
+ if(span>2){
+  measureEdges([1,2],2)
+  measureEdges([3],3)
+ }
+ const edgeTexture=new THREE.DataTexture(edges,3160,2920,span>2?THREE.RGBAFormat:THREE.RGFormat,THREE.UnsignedByteType)
  edgeTexture.minFilter=edgeTexture.magFilter=THREE.LinearFilter
  edgeTexture.needsUpdate=true
  // Distance to the kerb in units, above zero on the road: the reading that the shader takes.
  function insideKerb(a,b){
   const u=Math.max(0,Math.min(3158.999,(a+5198)/4)),v=Math.max(0,Math.min(2918.999,(b+1118)/4))
-  const i=2*(Math.floor(u)+3160*Math.floor(v)),f=u%1,g=v%1
-  return ((1-g)*((1-f)*edges[i]+f*edges[i+2])+g*((1-f)*edges[i+6320]+f*edges[i+6322])-127.5)/20
+  const i=span*(Math.floor(u)+3160*Math.floor(v)),f=u%1,g=v%1,below=i+span*3160
+  return ((1-g)*((1-f)*edges[i]+f*edges[i+span])+g*((1-f)*edges[below]+f*edges[below+span])-127.5)/20
  }
  // How far the road goes on from a point. The kerb is never nearer than the reading, so step by it.
  function toKerb(a,b,u,v,most){
@@ -1321,6 +1369,8 @@ async function start(){
    let x=i*4-5198-a,z=j*4-1118-b
    // On a median one cell wide that step back ends on the other road: stay in the middle.
    if(insideKerb(x,z)>-.2){x+=a;z+=b}
+   // A gap between two carriageways too narrow to be a median is drawn as road: no post there.
+   if(insideKerb(x,z)>0)continue
    // A tall post has a second arm pointing away from the road: only where that arm is not inside a building.
    const rear=Math.floor((x-4.92*a+5200)/4)+3160*Math.floor((z-4.92*b+1120)/4)
    const angle=Math.atan2(a,b),tall=street>=0&&avenue[(i>>1)+glowWidth*(j>>1)]&&(cells[rear]&7)!==1
@@ -2289,7 +2339,7 @@ vec3 grit(float material){
 #endif
  return grain;
 }
-// Sidewalk (0), grass (1), wood (2) and water (3): what the land raster settles in terrain().
+// Sidewalk (0), grass (1), wood (2) and water (3): what terrain() settles under roads and paths.
 vec3 ground(float k){
  if(k==3.)return vec3(.25,.53,.59);
  bool green=k==1.||k==2.;
@@ -2331,17 +2381,20 @@ vec3 centreLine(vec3 c,float on,float off,float wide){
 }
 #endif
 // The carriageway and pedestrian ground end at their mapped outlines, read from edgeMap as
-// distances in units. The other materials come from the land raster, which has 2 m cells: weigh the
-// classes around the point with a smooth kernel, so two meet along a curve instead of a staircase.
+// distances in units. In the rich path so do green ground and water, and the land raster, which
+// has 2 m cells, only tells a lawn from wooded ground. In the light path the raster settles all
+// three: the classes around the point are weighed, so two meet along a curve and not a staircase.
 // decal: 4 where a pedestrian street is paved from front to front, 5 at a crossing.
 vec3 terrain(vec2 spot,float decal,inout float k){
- vec2 at=spot/vec2(3160.,2920.),inner=texture2D(edgeMap,at).rg*12.75-6.375;
+ vec2 at=spot/vec2(3160.,2920.);
+ vec4 mapped=texture2D(edgeMap,at)*12.75-6.375;
+ vec2 inner=mapped.rg;
  stepX=dFdx(pos.xz);stepY=dFdy(pos.xz);lane=fwidth(mat.yz);
  vec2 reach=abs(stepX)+abs(stepY);
  float cell=max(reach.x,reach.y)*.25;
  // A pixel across each edge: along a street it is much narrower than along the line of sight.
  // Steps longer than the reach of edgeMap say nothing about that, and the whole pixel counts.
- vec2 wide=mix(fwidth(inner),vec2(4.*cell),smoothstep(.7,1.4,cell)),blend=clamp(.75*wide,.03,5.);
+ vec4 wide=mix(fwidth(mapped),vec4(4.*cell),smoothstep(.7,1.4,cell)),blend=clamp(.75*wide,.03,5.);
  vec3 c=vec3(0.),road=c,rough=c;
  bool street=decal==4.;
 #ifdef RICH
@@ -2362,17 +2415,34 @@ vec3 terrain(vec2 spot,float decal,inout float k){
   float walk=street?0.:clamp(.5+.5*inner.y/blend.y,0.,1.);
   k=0.;
   if(walk<1.){
-   vec4 near=vec4(0.);
 #ifdef RICH
-   vec2 mid=floor(spot)-1.,f=spot-mid-1.5;
-   vec3 wx=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x));
-   vec3 wy=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y));
-   const int size=3;
+   // Share of green ground and of water over the sidewalk.
+   vec2 cover=clamp(.5+.5*mapped.ba/blend.zw,0.,1.);
+   c=ground(0.);
+   if(cover.x>0.){
+    // Lawn or wood: the cells around the point say, and a lawn it is where none does.
+    vec2 mid=floor(spot)-1.,f=spot-mid-1.5,near=vec2(0.);
+    vec3 wx=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x));
+    vec3 wy=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y));
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+     ivec2 spotAt=clamp(ivec2(mid)+ivec2(i,j),ivec2(0),ivec2(3159,2919));
+     float land=floor(round(texelFetch(landGrid,spotAt,0).r*255.)/8.);
+     near+=wx[i]*wy[j]*vec2(equal(vec2(land),vec2(2.,3.)));
+    }
+    float wood=smoothstep(.3,.7,near.y/max(.001,near.x+near.y));
+    vec3 green=wood<1.?ground(1.):vec3(0.);
+    if(wood>0.)green=mix(green,ground(2.),wood);
+    c=mix(c,green,cover.x);
+    if(cover.x>.5)k=wood>.5?2.:1.;
+   }
+   if(cover.y>0.)c=mix(c,ground(3.),cover.y);
+   if(cover.y>.5)k=3.;
+   if(street)walk=1.-max(cover.x,cover.y);
 #else
+   vec4 near=vec4(0.);
    vec2 mid=floor(spot-.5),f=spot-.5-mid;
    vec2 wx=vec2(1.-f.x,f.x),wy=vec2(1.-f.y,f.y);
    const int size=2;
-#endif
    for(int j=0;j<size;j++)for(int i=0;i<size;i++){
     ivec2 spotAt=clamp(ivec2(mid)+ivec2(i,j),ivec2(0),ivec2(3159,2919));
     float land=floor(round(texelFetch(landGrid,spotAt,0).r*255.)/8.);
@@ -2389,6 +2459,7 @@ vec3 terrain(vec2 spot,float decal,inout float k){
    c=ground(k);
    if(share>0.)c=mix(c,ground(other),share);
    if(street)walk=k==0.?1.-share:other==0.?share:0.;
+#endif
   }
   if(walk>0.)c=mix(c,(.72+.66*dot(rough,vec3(.33,.5,.17)))*slabs(street),walk);
   if(walk>.5)k=4.;
