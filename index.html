@@ -636,7 +636,7 @@ async function loadMap(){
 // The 3D viewer: inside the standalone page, fetched only when it is opened on Pages.
 async function viewer(){
  if(embedded)return inflate(decode(embedded))
- const res=await fetch('scene.html?v=planner10',{credentials:'omit'})
+ const res=await fetch('scene.html?v=planner11',{credentials:'omit'})
  if(!res.ok)throw Error()
  return res.arrayBuffer()
 }
