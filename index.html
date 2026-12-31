@@ -350,6 +350,9 @@ function tally(m){
 const tip=m=>'Torre '+(m&1?'visible':'oculta')
 // Ash, strontium red, calcium orange, sodium yellow: brighter means more of the show is visible.
 const colors=['#34345c','#8a55ff','#ff7a59','#ffd75e']
+// The outline of the tower for the result drawing, standing on 0,0 and 152 high: shaft, three
+// decks, cone and mast. The mark on the map draws a thicker one of its own.
+const towerShape='M-5 0H5L3.4-96H-3.4ZM-11-104h22v8h-22ZM-9.5-112h19v7h-19ZM-8-119h16v6h-16ZM-6-119H6L2-133H-2ZM-.9-152h1.8v20h-1.8Z'
 // The result as a drawing: the tower, the three test bursts and which of them the
 // point sees. A schematic, not to scale. The wall stands for whatever hides the
 // tower tip and rises only past sight lines that the calculation found blocked.
@@ -370,7 +373,7 @@ function sketch(host,m){
   art+='<path data-sight="'+lit+'" data-at="'+at(y).toFixed(1)+'" d="M'+eye[0]+' '+eye[1]+'L'+x+' '+y+'" stroke="'+(lit?color:'#ffffff')+'" stroke-width=".8" opacity="'+(lit?.75:.3)+'"'+(lit?'':' stroke-dasharray="2 3"')+'/>'
  })
  if(low)art+='<rect data-wall data-top="'+top.toFixed(1)+'" x="'+(wall-13)+'" y="'+top.toFixed(1)+'" width="26" height="'+(116-top).toFixed(1)+'" fill="#08081a" stroke="#ffffff70"/>'
- art+='<g transform="translate('+x+' 116) scale(.3)" fill="#ffffff"><path d="M-5 0H5L3.4-96H-3.4Z"/><rect x="-8" y="-119" width="16" height="6"/><rect x="-9.5" y="-112" width="19" height="7"/><rect x="-11" y="-104" width="22" height="8"/><path d="M-6-119H6L2-133H-2Z"/><rect x="-.9" y="-152" width="1.8" height="20"/></g>'
+ art+='<g transform="translate('+x+' 116) scale(.3)" fill="#ffffff"><path d="'+towerShape+'"/></g>'
  targets.forEach(([y,label,color],i)=>{
   const lit=m>>i&1,ink=lit?color:'#ffffff'
   art+=i?'<path data-lit="'+lit+'" transform="translate('+x+' '+y+')" d="'+rays+'" fill="none" stroke="'+ink+'" stroke-width="'+(lit?1.7:1)+'" stroke-linecap="round" opacity="'+(lit?1:.35)+'"'+(lit?'':' stroke-dasharray="1.5 2"')+'/>'
@@ -415,10 +418,12 @@ function draw(){
  ctx.closePath()
  ctx.setLineDash([7,5]);ctx.lineWidth=1.5;ctx.strokeStyle='#ffffffd0';ctx.stroke();ctx.setLineDash([])
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 12px system-ui, Segoe UI, sans-serif'
- const occupied=[]
+ const occupied=[],mast=point(tower)
  for(const [rank,name,x,y,angle] of labels){
   if(rank>0&&scale<.28||rank>1&&scale<.55)continue
   const [u,v]=point([x,y])
+  // No street name runs over the drawing of the tower.
+  if(Math.abs(u-mast[0])<85&&v>mast[1]-100&&v<mast[1]+20)continue
   if(u<0||v<0||u>w||v>h||occupied.some(([a,b,other])=>Math.abs(a-u)<145&&Math.abs(b-v)<44||other===name&&Math.hypot(a-u,b-v)<280))continue
   occupied.push([u,v,name]);ctx.save();ctx.translate(u,v);ctx.rotate(Math.cos(angle)<0?angle+Math.PI:angle)
   ctx.lineWidth=4;ctx.strokeStyle='#060614';ctx.fillStyle='#ffffff'
@@ -435,9 +440,30 @@ function draw(){
   ctx.beginPath();ctx.arc(x,y,size,0,7);ctx.fill();ctx.stroke()
   ctx.fillStyle='#060614';ctx.fillText(label,x,y)
  }
+ // The tower as a drawing of itself that stands on its place: shaft, three decks, upper drum
+ // and mast, with a spark at its tip. Thicker than the real one, to read at the size of a pin.
+ function towerMark(){
+  const [x,y]=point(tower),k=w<500?.8:1
+  ctx.save();ctx.translate(x,y);ctx.scale(k,k)
+  const shaft=new Path2D('M-4.5 0H4.5L3.2-38H-3.2Z'),decks=new Path2D('M-9-43h18v5h-18ZM-8-49h16v5h-16ZM-6.5-54h13v4h-13Z'),top=new Path2D('M-3.5-61h7v6h-7ZM-1.1-74h2.2v13h-2.2Z')
+  ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='#060614'
+  for(const part of [shaft,decks,top])ctx.stroke(part)
+  ctx.fillStyle='#ffffff';ctx.fill(shaft);ctx.fill(top)
+  ctx.fillStyle='#4fd8ff';ctx.fill(decks)
+  ctx.lineCap='round'
+  for(const [width,ink] of [[5,'#060614'],[2.2,'#ffd75e']]){
+   ctx.beginPath()
+   for(let i=0;i<8;i++){
+    const a=(i+.5)*Math.PI/4,u=Math.sin(a),v=-Math.cos(a)
+    ctx.moveTo(5*u,-74+5*v);ctx.lineTo(11*u,-74+11*v)
+   }
+   ctx.lineWidth=width;ctx.strokeStyle=ink;ctx.stroke()
+  }
+  ctx.restore()
+ }
  if(viewpoint)line([viewpoint,tower],'#fff6',1.5)
  if(viewpoint&&viewpoint!==origin)line([origin,viewpoint],'#ffffff',3)
- pin(tower,'T','#4fd8ff')
+ towerMark()
  if(origin)pin(origin,'A','#ffd75e')
  if(viewpoint&&viewpoint!==origin)pin(viewpoint,'','#ffffff',7)
 }
@@ -823,7 +849,7 @@ async function loadMap(){
 // The 3D viewer: inside the standalone page, fetched only when it is opened on Pages.
 async function viewer(){
  if(embedded)return inflate(decode(embedded))
- const res=await fetch('scene.html?v=planner13',{credentials:'omit'})
+ const res=await fetch('scene.html?v=planner14',{credentials:'omit'})
  if(!res.ok)throw Error()
  return res.arrayBuffer()
 }
